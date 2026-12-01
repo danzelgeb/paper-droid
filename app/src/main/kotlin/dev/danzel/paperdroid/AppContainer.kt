@@ -37,9 +37,22 @@ class AppContainer(val app: Application) {
     /** Files waiting for the upload form (from share intents, pickers, scanner). */
     val pendingUploads = kotlinx.coroutines.flow.MutableStateFlow<List<dev.danzel.paperdroid.ui.upload.UploadItem>>(emptyList())
 
+    /** Filter commands from deep links, consumed by the document list. */
+    val filterCommands = kotlinx.coroutines.flow.MutableSharedFlow<FilterCommand>(extraBufferCapacity = 4)
+
+    /** OIDC redirect (x-paperless://oidc-callback?...) delivered by MainActivity. */
+    val oidcCallback = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
     /** Deep-link / quick-action routes waiting for the UI. */
     val pendingRoute = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     val activeSession: StateFlow<ServerSession?> =
         connections.active.map { it?.let(sessions::get) }.stateIn(scope, SharingStarted.Eagerly, null)
+}
+
+sealed interface FilterCommand {
+    data object Clear : FilterCommand
+    data object Close : FilterCommand
+    data class Open(val chip: FilterChip) : FilterCommand
+    data class Set(val link: dev.danzel.paperdroid.model.DeepLink.SetFilter) : FilterCommand
 }

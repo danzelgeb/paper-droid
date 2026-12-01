@@ -52,8 +52,8 @@ private fun itemLabel(base: String, f: FilterItem, names: (Int) -> String?): Pai
 fun FilterBar(
     filter: FilterState, lookup: Lookup, features: ServerFeatures, chips: List<Chip>,
     onChange: (FilterState) -> Unit, onReset: () -> Unit,
+    open: Chip?, setOpen: (Chip?) -> Unit,
 ) {
-    var open by remember { mutableStateOf<Chip?>(null) }
     val visible = chips.filter { c ->
         when (c) {
             Chip.DUPLICATES -> features.hasDuplicatesFilter
@@ -93,13 +93,13 @@ fun FilterBar(
                 Chip.SORT -> filter.sorting.field.label(lookup.customFieldMap) to false
             }
             FilterChip(
-                selected = active, onClick = { open = c }, label = { Text(label, maxLines = 1) },
+                selected = active, onClick = { setOpen(c) }, label = { Text(label, maxLines = 1) },
                 leadingIcon = if (c == Chip.SORT) ({ Icon(if (filter.sorting.descending) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward, null) }) else null,
             )
         }
     }
     open?.let { c ->
-        ModalBottomSheet(onDismissRequest = { open = null }) {
+        ModalBottomSheet(onDismissRequest = { setOpen(null) }) {
             when (c) {
                 Chip.TAGS -> TagFilterSheet(lookup.tags, filter.tags) { onChange(filter.copy(tags = it)) }
                 Chip.CORRESPONDENT -> ItemFilterSheet("Korrespondent", lookup.correspondents.map { it.id to it.name }, filter.correspondent) { onChange(filter.copy(correspondent = it)) }

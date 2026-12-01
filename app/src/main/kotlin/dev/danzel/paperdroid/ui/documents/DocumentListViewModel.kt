@@ -63,6 +63,9 @@ class DocumentListViewModel(private val c: AppContainer, val session: ServerSess
 
     private var loadJob: Job? = null
 
+    /** Filter sheet currently open (hoisted so deep links can open/close it). */
+    val openChip = MutableStateFlow<dev.danzel.paperdroid.FilterChip?>(null)
+
     init {
         viewModelScope.launch { _search.debounce(500).distinctUntilChanged().collect { t -> _filter.update { it.copy(searchText = t) } } }
         viewModelScope.launch { key.collect { refresh() } }
@@ -75,6 +78,20 @@ class DocumentListViewModel(private val c: AppContainer, val session: ServerSess
             }
         }
         refreshElements()
+        viewModelScope.launch {
+            c.filterCommands.collect { cmd ->
+                when (cmd) {
+                    dev.danzel.paperdroid.FilterCommand.Clear -> resetFilter()
+                    dev.danzel.paperdroid.FilterCommand.Close -> openChip.value = null
+                    is dev.danzel.paperdroid.FilterCommand.Open -> openChip.value = cmd.chip
+                    is dev.danzel.paperdroid.FilterCommand.Set -> try {
+                        val next = cmd.link.apply(_filter.value)
+                        _search.value = next.searchText
+                        _filter.value = next
+                    } catch (e: Exception) { c.messages.show("Ungültiger Deep Link: ${e.message}") }
+                }
+            }
+        }
     }
 
     fun refreshElements() = viewModelScope.launch { runCatching { session.refreshElements() } }

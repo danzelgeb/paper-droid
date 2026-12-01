@@ -37,6 +37,10 @@ import dev.danzel.paperdroid.ui.settings.StorageScreen
 import dev.danzel.paperdroid.ui.settings.TrashScreen
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import dev.danzel.paperdroid.FilterChip
+import dev.danzel.paperdroid.FilterCommand
+import dev.danzel.paperdroid.model.DeepLink
+import dev.danzel.paperdroid.model.DeepLinkError
 
 object Routes {
     @Serializable data object Documents
@@ -104,6 +108,7 @@ fun MainNavigation() {
                 DocumentDetailScreen(
                     s, r.id, onBack = { nav.popBackStack() }, onOpenDocument = { nav.navigate(Routes.DocumentDetail(it)) },
                     initialEdit = r.edit?.let { n -> dev.danzel.paperdroid.ui.detail.EditField.entries.firstOrNull { it.name.equals(n, true) } },
+                    openNotes = r.edit == "NOTES",
                 )
             }
         }
@@ -151,7 +156,40 @@ fun MainNavigation() {
     }
 }
 
-/** Minimal router; full deep-link support follows in the integrations phase. */
-fun handleDeepLink(url: String, nav: NavHostController, container: dev.danzel.paperdroid.AppContainer, onScan: () -> Unit) {
-    if (url.startsWith("x-paperless://v1/scan")) onScan()
+/** Deep-link router (spec 05 §2): optional server switch, then route. */
+suspend fun handleDeepLink(url: String, nav: NavHostController, container: dev.danzel.paperdroid.AppContainer, onScan: () -> Unit) {
+    val link = try { DeepLink.parse(url) } catch (e: DeepLinkError) {
+        container.messages.show("Ungültiger Deep Link: ${e.message}"); return
+    }
+    link.server?.let { srv ->
+        val match = container.connections.connections.value.orEmpty().firstOrNull { c ->
+            val hostPort = c.url.host + (if (c.url.port != okhttp3.HttpUrl.defaultPort(c.url.scheme)) ":${c.url.port}" else "")
+            srv == hostPort || srv == "${c.user?.username}@$hostPort" || srv.removeSuffix("/") == c.url.toString().removeSuffix("/")
+        }
+        if (match != null && match.id != container.connections.activeId.value) container.connections.setActive(match.id)
+    }
+    fun toList() { nav.popBackStack(Routes.Documents, inclusive = false) }
+    when (link) {
+        is DeepLink.Document -> {
+            val edit = when (val e = link.edit) {
+                null, "" -> null
+                "date" -> "CREATED"; "documentType" -> "DOCUMENT_TYPE"; "storagePath" -> "STORAGE_PATH"; "customFields" -> "CUSTOM_FIELDS"
+                "notes" -> "NOTES"
+                else -> e.uppercase()
+            }
+            nav.navigate(Routes.DocumentDetail(link.id, edit))
+        }
+        is DeepLink.Scan -> { toList(); onScan() }
+        is DeepLink.ClearFilter -> { toList(); container.filterCommands.emit(FilterCommand.Clear) }
+        is DeepLink.CloseFilter -> container.filterCommands.emit(FilterCommand.Close)
+        is DeepLink.OpenFilter -> {
+            toList()
+            val chip = when (link.setting) {
+                "tags" -> FilterChip.TAGS; "correspondent" -> FilterChip.CORRESPONDENT; "documentType" -> FilterChip.DOCUMENT_TYPE
+                "storagePath" -> FilterChip.STORAGE_PATH; "asn" -> FilterChip.ASN; "date" -> FilterChip.DATE; else -> FilterChip.CUSTOM_FIELDS
+            }
+            container.filterCommands.emit(FilterCommand.Open(chip))
+        }
+        is DeepLink.SetFilter -> { toList(); container.filterCommands.emit(FilterCommand.Set(link)) }
+    }
 }

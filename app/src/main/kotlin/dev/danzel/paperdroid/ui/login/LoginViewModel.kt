@@ -15,6 +15,7 @@ import dev.danzel.paperdroid.network.ConnectionConfig
 import dev.danzel.paperdroid.network.HttpClients
 import dev.danzel.paperdroid.network.KnownVersions
 import dev.danzel.paperdroid.network.LoginService
+import dev.danzel.paperdroid.network.OidcLogin
 import dev.danzel.paperdroid.network.PaperlessApi
 import dev.danzel.paperdroid.network.PaperlessClient
 import dev.danzel.paperdroid.network.RequestError
@@ -62,6 +63,53 @@ class LoginViewModel(private val c: AppContainer, private val reauthId: String?)
     val authorizationHeaderWarning get() = headers.any { it.key.trim().equals("Authorization", true) }
 
     private var checkJob: Job? = null
+
+    // --- OIDC (spec 05 §1.6)
+    var oidcProviders by mutableStateOf<List<OidcLogin.Provider>>(emptyList())
+        private set
+    private var oidc: OidcLogin? = null
+    private var oidcPending: OidcLogin.Pending? = null
+    private var oidcSession: String? = null
+    var oidcMfa by mutableStateOf(false)
+        private set
+
+    /** Returns the authorize URL to open in a browser tab. */
+    suspend fun startOidc(p: OidcLogin.Provider): String? {
+        val st = urlState as? UrlState.Valid ?: return null
+        error = null
+        return try {
+            val o = oidc ?: OidcLogin(st.url, headerPairs(), http()).also { oidc = it }
+            o.start(p, REDIRECT).also { oidcPending = it }.authorizeUrl
+        } catch (e: Exception) { error = describe(e); null }
+    }
+
+    fun onOidcCallback(url: String) {
+        val st = urlState as? UrlState.Valid ?: return
+        val pending = oidcPending ?: return
+        val o = oidc ?: return
+        busy = true
+        viewModelScope.launch {
+            try { handleOidc(st, o.finish(pending, url, REDIRECT)) } catch (e: Exception) { error = describe(e) } finally { busy = false }
+        }
+    }
+
+    fun submitOidcTotp() {
+        val st = urlState as? UrlState.Valid ?: return
+        val o = oidc ?: return
+        val session = oidcSession ?: return
+        busy = true
+        viewModelScope.launch {
+            try { handleOidc(st, o.totp(session, totp.trim())) } catch (e: Exception) { error = describe(e) } finally { busy = false }
+        }
+    }
+
+    private suspend fun handleOidc(st: UrlState.Valid, r: OidcLogin.Result) {
+        when (r) {
+            is OidcLogin.Result.Token -> finish(st, r.token, AuthMethod.OIDC)
+            is OidcLogin.Result.MfaRequired -> { oidcSession = r.sessionToken; oidcMfa = true }
+            is OidcLogin.Result.Error -> error = r.message
+        }
+    }
 
     init {
         reauthId?.let { id ->
@@ -111,7 +159,11 @@ class LoginViewModel(private val c: AppContainer, private val reauthId: String?)
             ServerUrl.Result.Invalid -> return UrlState.Error("Ungültige URL")
         }
         return when (val p = c.login.probe(url, headerPairs(), http())) {
-            is LoginService.ProbeResult.Ok -> UrlState.Valid(url, p.apiVersion)
+            is LoginService.ProbeResult.Ok -> {
+                oidc = null
+                oidcProviders = OidcLogin(url, headerPairs(), http()).providers()
+                UrlState.Valid(url, p.apiVersion)
+            }
             LoginService.ProbeResult.TooOld -> UrlState.Error("Server zu alt – Paperless-ngx ≥ 1.14.1 nötig")
             is LoginService.ProbeResult.Status -> UrlState.Error(
                 "Unerwartete Antwort (HTTP ${p.code})" + (p.detail?.let { ": $it" } ?: ""),
@@ -197,4 +249,6 @@ class LoginViewModel(private val c: AppContainer, private val reauthId: String?)
         c.sessions.drop(conn.id)
         done = true
     }
+
+    companion object { const val REDIRECT = "x-paperless://oidc-callback" }
 }

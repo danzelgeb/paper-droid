@@ -41,6 +41,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +65,9 @@ fun LoginScreen(reauthId: String? = null, onDone: () -> Unit, onBack: (() -> Uni
     val ctx = LocalContext.current
     val vm: LoginViewModel = viewModel(key = "login-$reauthId") { LoginViewModel(ctx.container, reauthId) }
     LaunchedEffect(vm.done) { if (vm.done) onDone() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val callback by ctx.container.oidcCallback.collectAsState()
+    LaunchedEffect(callback) { callback?.let { ctx.container.oidcCallback.value = null; vm.onOidcCallback(it) } }
 
     Scaffold(topBar = {
         TopAppBar(
@@ -111,6 +116,25 @@ fun LoginScreen(reauthId: String? = null, onDone: () -> Unit, onBack: (() -> Uni
                     AuthMethod.TOKEN -> OutlinedTextField(vm.token, { vm.token = it }, label = { Text("API-Token") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     AuthMethod.NONE -> Text("Für Server mit Auto-Login oder Authentifizierung per Proxy/Client-Zertifikat.", style = MaterialTheme.typography.bodySmall)
                     AuthMethod.OIDC -> Unit
+                }
+                if (vm.oidcProviders.isNotEmpty()) {
+                    Text("Oder mit Single Sign-On", style = MaterialTheme.typography.titleSmall)
+                    vm.oidcProviders.forEach { p ->
+                        androidx.compose.material3.OutlinedButton(onClick = {
+                            scope.launch {
+                                vm.startOidc(p)?.let { url ->
+                                    androidx.browser.customtabs.CustomTabsIntent.Builder().build().launchUrl(ctx, android.net.Uri.parse(url))
+                                }
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            coil3.compose.AsyncImage(p.iconUrl, null, Modifier.size(20.dp))
+                            Spacer(Modifier.size(8.dp)); Text("Anmelden mit ${p.name}")
+                        }
+                    }
+                    if (vm.oidcMfa) {
+                        OutlinedTextField(vm.totp, { vm.totp = it.filter(Char::isLetterOrDigit).take(8) }, label = { Text("2FA-Code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Button(onClick = vm::submitOidcTotp, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) { Text("Code bestätigen") }
+                    }
                 }
                 vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Button(onClick = vm::login, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {

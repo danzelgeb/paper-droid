@@ -130,7 +130,8 @@ fun DocumentsScreen(session: ServerSession, nav: DocumentsNav) {
             ) { pad ->
                 Column(Modifier.padding(pad).fillMaxSize()) {
                     SearchBar(search, filter.searchMode, load.refreshing, vm::setSearch) { m -> vm.updateFilter { it.copy(searchMode = m) } }
-                    FilterBar(filter, lookup, session.client.features, prefs.filterChips, vm::setFilter, vm::resetFilter)
+                    val openChip by vm.openChip.collectAsStateWithLifecycle()
+                    FilterBar(filter, lookup, session.client.features, prefs.filterChips, vm::setFilter, vm::resetFilter, openChip) { vm.openChip.value = it }
                     if (vm.isViewModified(filter, lookup)) ModifiedViewBanner(
                         canSave = vm.activeView?.let { vm.canChangeView(it, lookup) } == true,
                         onSave = vm::saveView, onSaveAs = { saveAsOpen = true }, onDiscard = vm::discardViewChanges,

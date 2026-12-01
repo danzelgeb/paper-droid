@@ -53,7 +53,10 @@ class MainActivity : ComponentActivity() {
                 val items = intent.extraList(Intent.EXTRA_STREAM).map { UploadItem.from(this, it) }
                 if (items.isNotEmpty()) container.pendingUploads.value = items
             }
-            Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme == "x-paperless" }?.let { container.pendingRoute.value = it.toString() }
+            Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme == "x-paperless" }?.let {
+                if (it.host == "oidc-callback") container.oidcCallback.value = it.toString()
+                else container.pendingRoute.value = it.toString()
+            }
         }
     }
 }

@@ -115,7 +115,7 @@ suspend fun ServerSession.searchDocuments(q: String): List<Document> {
 @Composable
 fun DocumentDetailScreen(
     session: ServerSession, id: Int, onBack: () -> Unit, onOpenDocument: (Int) -> Unit,
-    isPane: Boolean = false, initialEdit: EditField? = null,
+    isPane: Boolean = false, initialEdit: EditField? = null, openNotes: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val c = ctx.container
@@ -131,7 +131,7 @@ fun DocumentDetailScreen(
     val scope = rememberCoroutineScope()
 
     var editing by remember { mutableStateOf(initialEdit) }
-    var extra by remember { mutableStateOf<Extra?>(null) }
+    var extra by remember { mutableStateOf(if (openNotes) Extra.NOTES else null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
