@@ -1,0 +1,184 @@
+package dev.danzel.paperdroid.ui.login
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.danzel.paperdroid.container
+import dev.danzel.paperdroid.data.AuthMethod
+import dev.danzel.paperdroid.data.Header
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LoginScreen(reauthId: String? = null, onDone: () -> Unit, onBack: (() -> Unit)? = null) {
+    val ctx = LocalContext.current
+    val vm: LoginViewModel = viewModel(key = "login-$reauthId") { LoginViewModel(ctx.container, reauthId) }
+    LaunchedEffect(vm.done) { if (vm.done) onDone() }
+
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(if (vm.isReauth) "Erneut anmelden" else "Server verbinden") },
+            navigationIcon = { onBack?.let { IconButton(onClick = it) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } } },
+        )
+    }) { pad ->
+        Column(
+            Modifier.padding(pad).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // --- step 1: server URL
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                SegmentedButton(vm.https, { vm.onSchemeChange(true) }, SegmentedButtonDefaults.itemShape(0, 2), enabled = !vm.isReauth) { Text("https://") }
+                SegmentedButton(!vm.https, { vm.onSchemeChange(false) }, SegmentedButtonDefaults.itemShape(1, 2), enabled = !vm.isReauth) { Text("http://") }
+            }
+            OutlinedTextField(
+                value = vm.urlInput, onValueChange = vm::onUrlChange, label = { Text("Server-Adresse") },
+                placeholder = { Text("paperless.example.com") }, singleLine = true, enabled = !vm.isReauth,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth(),
+            )
+            UrlStatus(vm.urlState)
+            Advanced(vm)
+
+            // --- step 2: method
+            if (vm.urlState is UrlState.Valid) {
+                val methods = listOf(AuthMethod.PASSWORD to "Passwort", AuthMethod.TOKEN to "Token", AuthMethod.NONE to "Ohne")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    methods.forEachIndexed { i, (m, label) ->
+                        SegmentedButton(vm.method == m, { vm.method = m }, SegmentedButtonDefaults.itemShape(i, methods.size)) { Text(label) }
+                    }
+                }
+                when (vm.method) {
+                    AuthMethod.PASSWORD -> {
+                        OutlinedTextField(vm.username, { vm.username = it }, label = { Text("Benutzername") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(
+                            vm.password, { vm.password = it }, label = { Text("Passwort") }, singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (vm.mfaRequired) OutlinedTextField(
+                            vm.totp, { vm.totp = it.filter(Char::isLetterOrDigit).take(8) }, label = { Text("2FA-Code oder Recovery-Code") },
+                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    AuthMethod.TOKEN -> OutlinedTextField(vm.token, { vm.token = it }, label = { Text("API-Token") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    AuthMethod.NONE -> Text("Für Server mit Auto-Login oder Authentifizierung per Proxy/Client-Zertifikat.", style = MaterialTheme.typography.bodySmall)
+                    AuthMethod.OIDC -> Unit
+                }
+                vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Button(onClick = vm::login, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {
+                    if (vm.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Anmelden")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UrlStatus(s: UrlState) {
+    when (s) {
+        UrlState.Empty -> Unit
+        UrlState.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.size(8.dp)); Text("Prüfe Server …")
+        }
+        is UrlState.Valid -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.size(8.dp))
+            Text("Server erreichbar (API ${s.apiVersion})")
+        }
+        is UrlState.Error -> Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Error, null, tint = MaterialTheme.colorScheme.error); Spacer(Modifier.size(8.dp))
+                Text(s.message, color = MaterialTheme.colorScheme.error)
+            }
+            s.hint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Advanced(vm: LoginViewModel) {
+    var open by rememberSaveable { mutableStateOf(vm.headers.isNotEmpty() || vm.identity != null) }
+    TextButton(onClick = { open = !open }) {
+        Text("Erweiterte Optionen"); Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+    }
+    if (!open) return
+    Text("Eigene HTTP-Header", style = MaterialTheme.typography.titleSmall)
+    vm.headers.forEachIndexed { i, h ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(h.key, { vm.headers[i] = h.copy(key = it); vm.onAdvancedChanged() }, label = { Text("Name") }, singleLine = true, modifier = Modifier.weight(1f))
+            Spacer(Modifier.size(8.dp))
+            OutlinedTextField(h.value, { vm.headers[i] = h.copy(value = it); vm.onAdvancedChanged() }, label = { Text("Wert") }, singleLine = true, modifier = Modifier.weight(1f))
+            IconButton(onClick = { vm.headers.removeAt(i); vm.onAdvancedChanged() }) { Icon(Icons.Default.Delete, "Entfernen") }
+        }
+    }
+    if (vm.authorizationHeaderWarning) Text(
+        "Ein eigener Authorization-Header kollidiert mit der Token-Anmeldung.",
+        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+    )
+    TextButton(onClick = { vm.headers += Header("", "") }) { Icon(Icons.Default.Add, null); Text("Header hinzufügen") }
+
+    val ids = remember { vm.identities }
+    if (ids.isNotEmpty()) {
+        var expanded by remember { mutableStateOf(false) }
+        ExposedDropdownMenuBox(expanded, { expanded = it }) {
+            OutlinedTextField(
+                value = vm.identity ?: "Keins", onValueChange = {}, readOnly = true, label = { Text("Client-Zertifikat (mTLS)") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+            )
+            ExposedDropdownMenu(expanded, { expanded = false }) {
+                DropdownMenuItem({ Text("Keins") }, { vm.identity = null; expanded = false; vm.onAdvancedChanged() })
+                ids.forEach { n -> DropdownMenuItem({ Text(n) }, { vm.identity = n; expanded = false; vm.onAdvancedChanged() }) }
+            }
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+}

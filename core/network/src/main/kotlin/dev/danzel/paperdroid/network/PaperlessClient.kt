@@ -49,6 +49,7 @@ class PaperlessClient(
     private val isOnline: () -> Boolean = { true },
     private val transfer: TransferListener? = null,
     private val onVersionsChanged: (KnownVersions) -> Unit = {},
+    private val onUnauthorized: () -> Unit = {},
 ) {
     val http: OkHttpClient = baseClient.newBuilder().cookieJar(cookieJar).build()
 
@@ -170,7 +171,7 @@ class PaperlessClient(
     private fun check(r: Response, body: String?, expected: Set<Int>, resource: String?) {
         if (r.code in expected) return
         throw when (r.code) {
-            401 -> RequestError.Unauthorized(body)
+            401 -> { onUnauthorized(); RequestError.Unauthorized(body) }
             403 -> RequestError.Forbidden(body, resource)
             406 -> RequestError.UnsupportedVersion()
             else -> RequestError.UnexpectedStatus(r.code, body)
