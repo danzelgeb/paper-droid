@@ -60,6 +60,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.danzel.paperdroid.container
 import dev.danzel.paperdroid.data.AuthMethod
 import dev.danzel.paperdroid.data.Header
+import dev.danzel.paperdroid.data.Identities
+import dev.danzel.paperdroid.ui.upload.findActivity
+import android.security.KeyChain
+import androidx.compose.material.icons.filled.Key
 import dev.danzel.paperdroid.ui.settings.ImportIdentityDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -192,15 +196,16 @@ private fun Advanced(vm: LoginViewModel) {
     )
     TextButton(onClick = { vm.headers += Header("", "") }) { Icon(Icons.Default.Add, null); Text("Header hinzufügen") }
 
+    val ctx = LocalContext.current
     var ids by remember { mutableStateOf(vm.identities) }
     var pending by remember { mutableStateOf<android.net.Uri?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pending = it }
     Text("Client-Zertifikat (mTLS)", style = MaterialTheme.typography.titleSmall)
-    if (ids.isNotEmpty()) {
+    if (ids.isNotEmpty() || vm.identity != null) {
         var expanded by remember { mutableStateOf(false) }
         ExposedDropdownMenuBox(expanded, { expanded = it }) {
             OutlinedTextField(
-                value = vm.identity ?: "Keins", onValueChange = {}, readOnly = true, label = { Text("Zertifikat") },
+                value = vm.identity?.let(Identities::displayName) ?: "Keins", onValueChange = {}, readOnly = true, label = { Text("Zertifikat") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
                 modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
             )
@@ -211,6 +216,14 @@ private fun Advanced(vm: LoginViewModel) {
         }
     }
     TextButton(onClick = { pick.launch(arrayOf("application/x-pkcs12", "*/*")) }) { Icon(Icons.Default.Add, null); Text("Zertifikat importieren (.p12)") }
+    TextButton(onClick = {
+        val act = ctx.findActivity() ?: return@TextButton
+        val host = vm.urlInput.substringBefore('/').substringBeforeLast(':').ifBlank { null }
+        val current = vm.identity?.takeIf { it.startsWith(Identities.KEYCHAIN) }?.removePrefix(Identities.KEYCHAIN)
+        KeyChain.choosePrivateKeyAlias(act, { alias ->
+            if (alias != null) act.runOnUiThread { vm.identity = Identities.KEYCHAIN + alias; vm.onAdvancedChanged() }
+        }, null, null, host, -1, current)
+    }) { Icon(Icons.Default.Key, null); Text("Aus Android-Zertifikatsspeicher") }
     pending?.let { uri ->
         ImportIdentityDialog(uri, onDismiss = { pending = null }) { n ->
             pending = null; ids = vm.identities; vm.identity = n; vm.onAdvancedChanged()

@@ -137,7 +137,7 @@ private fun ConnectionDetails(conn: Connection, isActive: Boolean, onReauth: (St
             remote?.takeIf { it.updateAvailable }?.let { Text("Update verfügbar: ${it.cleanVersion}", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary) }
             row("Anmeldung", conn.authMethod.name)
             if (conn.extraHeaders.isNotEmpty()) row("Eigene Header", conn.extraHeaders.joinToString { it.key })
-            conn.identityName?.let { row("Client-Zertifikat", it) }
+            conn.identityName?.let { row("Client-Zertifikat", dev.danzel.paperdroid.data.Identities.displayName(it)) }
             ListItem(
                 overlineContent = { Text("Standard-Upload-Tags") },
                 headlineContent = { Text(conn.defaultUploadTags.mapNotNull { lookup.tagMap[it]?.name }.joinToString().ifEmpty { "–" }) },

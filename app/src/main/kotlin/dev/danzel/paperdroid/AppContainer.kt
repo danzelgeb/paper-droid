@@ -24,7 +24,7 @@ class AppContainer(val app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val db = AppDatabase.open(app)
     val secrets = SecretStore(app)
-    val identities = Identities(secrets)
+    val identities = Identities(secrets, app)
     val network = NetworkMonitor(app)
     val baseHttp = HttpClients.base()
     val contentRoot = File(app.filesDir, "content")
