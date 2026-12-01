@@ -40,12 +40,14 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           export PAPERDROID_STORE_FILE="$RUNNER_TEMP/release.jks"
-          ./gradlew -Dorg.gradle.java.home="$JAVA_HOME" :app:assembleRelease
+          ./gradlew -Dorg.gradle.java.home="$JAVA_HOME" :app:assembleRelease :app:bundleRelease
 
       - uses: actions/upload-artifact@v7
         with:
           name: paper-droid-apk
-          path: app/build/outputs/apk/**/*.apk
+          path: |
+            app/build/outputs/apk/**/*.apk
+            app/build/outputs/bundle/release/*.aab
 
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/v') && env.KEYSTORE_BASE64 != ''
@@ -53,4 +55,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --generate-notes \
-            "app/build/outputs/apk/release/app-release.apk#paper-droid-$GITHUB_REF_NAME.apk"
+            "app/build/outputs/apk/release/app-release.apk#paper-droid-$GITHUB_REF_NAME.apk" \
+            "app/build/outputs/bundle/release/app-release.aab#paper-droid-$GITHUB_REF_NAME.aab"
