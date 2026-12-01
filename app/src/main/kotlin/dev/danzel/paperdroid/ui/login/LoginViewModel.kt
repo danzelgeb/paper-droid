@@ -168,7 +168,7 @@ class LoginViewModel(private val c: AppContainer, private val reauthId: String?)
             is LoginService.ProbeResult.Status -> UrlState.Error(
                 "Unerwartete Antwort (HTTP ${p.code})" + (p.detail?.let { ": $it" } ?: ""),
                 when (p.code) {
-                    400 -> "Ein 400 kann auf ein fehlendes/ungültiges Client-Zertifikat hindeuten."
+                    400 -> "Ein 400 kann auf ein fehlendes/ungültiges Client-Zertifikat hindeuten (unter „Erweiterte Optionen“ importieren)."
                     401, 403 -> "Evtl. blockiert ein Reverse-Proxy – eigene Header unter „Erweitert“ setzen."
                     else -> null
                 },
@@ -176,7 +176,7 @@ class LoginViewModel(private val c: AppContainer, private val reauthId: String?)
             is LoginService.ProbeResult.Transport -> UrlState.Error(
                 describe(p.error),
                 when {
-                    p.error.kind == TransportKind.TLS -> "Selbst signierte Zertifikate müssen im Android-Zertifikatsspeicher installiert sein."
+                    p.error.kind == TransportKind.TLS -> "Selbst signierte Zertifikate müssen im Android-Zertifikatsspeicher installiert sein. Verlangt der Server ein Client-Zertifikat: unter „Erweiterte Optionen“ importieren."
                     ServerUrl.isLocal(url) && p.error.kind != TransportKind.HOST_NOT_FOUND -> "Lokale Adresse – ist das Gerät im selben Netz?"
                     else -> null
                 },

@@ -1,5 +1,7 @@
 package dev.danzel.paperdroid.ui.login
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,6 +60,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.danzel.paperdroid.container
 import dev.danzel.paperdroid.data.AuthMethod
 import dev.danzel.paperdroid.data.Header
+import dev.danzel.paperdroid.ui.settings.ImportIdentityDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -189,12 +192,15 @@ private fun Advanced(vm: LoginViewModel) {
     )
     TextButton(onClick = { vm.headers += Header("", "") }) { Icon(Icons.Default.Add, null); Text("Header hinzufügen") }
 
-    val ids = remember { vm.identities }
+    var ids by remember { mutableStateOf(vm.identities) }
+    var pending by remember { mutableStateOf<android.net.Uri?>(null) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pending = it }
+    Text("Client-Zertifikat (mTLS)", style = MaterialTheme.typography.titleSmall)
     if (ids.isNotEmpty()) {
         var expanded by remember { mutableStateOf(false) }
         ExposedDropdownMenuBox(expanded, { expanded = it }) {
             OutlinedTextField(
-                value = vm.identity ?: "Keins", onValueChange = {}, readOnly = true, label = { Text("Client-Zertifikat (mTLS)") },
+                value = vm.identity ?: "Keins", onValueChange = {}, readOnly = true, label = { Text("Zertifikat") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
                 modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
             )
@@ -202,6 +208,12 @@ private fun Advanced(vm: LoginViewModel) {
                 DropdownMenuItem({ Text("Keins") }, { vm.identity = null; expanded = false; vm.onAdvancedChanged() })
                 ids.forEach { n -> DropdownMenuItem({ Text(n) }, { vm.identity = n; expanded = false; vm.onAdvancedChanged() }) }
             }
+        }
+    }
+    TextButton(onClick = { pick.launch(arrayOf("application/x-pkcs12", "*/*")) }) { Icon(Icons.Default.Add, null); Text("Zertifikat importieren (.p12)") }
+    pending?.let { uri ->
+        ImportIdentityDialog(uri, onDismiss = { pending = null }) { n ->
+            pending = null; ids = vm.identities; vm.identity = n; vm.onAdvancedChanged()
         }
     }
     Spacer(Modifier.height(4.dp))

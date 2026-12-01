@@ -274,32 +274,39 @@ fun IdentitiesScreen(onBack: () -> Unit) {
         }
     }
     pending?.let { uri ->
-        var name by remember { mutableStateOf(uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Zertifikat") }
-        var pw by remember { mutableStateOf("") }
-        var err by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
-            onDismissRequest = { pending = null },
-            title = { Text("Zertifikat importieren") },
-            text = {
-                Column {
-                    OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
-                    OutlinedTextField(pw, { pw = it }, label = { Text("Passwort") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                    err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = name.isNotBlank(), onClick = {
-                    try {
-                        val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-                        c.identities.import(name.trim(), bytes, pw)
-                        names = c.identities.names(); pending = null
-                    } catch (e: Exception) { err = "Import fehlgeschlagen: ${e.message}" }
-                }) { Text("Importieren") }
-            },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text("Abbrechen") } },
-        )
+        ImportIdentityDialog(uri, onDismiss = { pending = null }) { names = c.identities.names(); pending = null }
     }
+}
+
+/** Asks for name + password and imports the picked PKCS#12 file; calls [onImported] with the stored name. */
+@Composable
+fun ImportIdentityDialog(uri: Uri, onDismiss: () -> Unit, onImported: (String) -> Unit) {
+    val ctx = LocalContext.current
+    var name by remember(uri) { mutableStateOf(uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Zertifikat") }
+    var pw by remember(uri) { mutableStateOf("") }
+    var err by remember(uri) { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Zertifikat importieren") },
+        text = {
+            Column {
+                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
+                OutlinedTextField(pw, { pw = it }, label = { Text("Passwort") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank(), onClick = {
+                try {
+                    val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                    ctx.container.identities.import(name.trim(), bytes, pw)
+                    onImported(name.trim())
+                } catch (e: Exception) { err = "Import fehlgeschlagen: ${e.message}" }
+            }) { Text("Importieren") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
 }
 
 // ------------------------------------------------------------------ filter bar config (spec 01 §3.4)
