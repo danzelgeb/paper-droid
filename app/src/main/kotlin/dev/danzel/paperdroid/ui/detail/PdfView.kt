@@ -106,27 +106,32 @@ fun PdfView(
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offsetX by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(currentHit) { hits.getOrNull(currentHit)?.let { state.animateScrollToItem(it.page) } }
 
     BoxWithConstraints(
         modifier.fillMaxSize().background(Color(0xFF6B6B6B))
-            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { scale = 1f; offsetX = 0f }, onTap = { onTap() }) }
+            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { scale = 1f; offsetX = 0f; offsetY = 0f }, onTap = { onTap() }) }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     do {
                         val event = awaitPointerEvent()
                         val fingers = event.changes.count { it.pressed }
+                        val pan = event.calculatePan()
                         if (fingers >= 2) {
                             scale = (scale * event.calculateZoom()).coerceIn(1f, 5f)
-                            val maxX = size.width * (scale - 1) / 2
-                            offsetX = (offsetX + event.calculatePan().x).coerceIn(-maxX, maxX)
+                            offsetY += pan.y
                             event.changes.forEach { it.consume() }
                         } else if (scale > 1f) {
-                            val maxX = size.width * (scale - 1) / 2
-                            offsetX = (offsetX + event.calculatePan().x).coerceIn(-maxX, maxX)
+                            // list scroll can't reach the top/bottom edges of the scaled layer; pan there instead
+                            if ((pan.y > 0 && !state.canScrollBackward) || (pan.y < 0 && !state.canScrollForward)) offsetY += pan.y
                         }
+                        val maxX = size.width * (scale - 1) / 2
+                        val maxY = size.height * (scale - 1) / 2
+                        offsetX = (offsetX + pan.x).coerceIn(-maxX, maxX)
+                        offsetY = offsetY.coerceIn(-maxY, maxY)
                     } while (event.changes.any { it.pressed })
                 }
             },
@@ -139,7 +144,7 @@ fun PdfView(
             state = state,
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = scale, scaleY = scale, translationX = offsetX),
+            modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = scale, scaleY = scale, translationX = offsetX, translationY = offsetY),
         ) {
             items(pdf.pageCount) { i ->
                 val sz = pdf.sizes[i]
