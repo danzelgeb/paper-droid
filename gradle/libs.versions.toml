@@ -14,6 +14,7 @@ coil = "3.3.0"
 datastore = "1.1.7"
 browser = "1.8.0"
 junit = "4.13.2"
+mlkitDocScanner = "16.0.0-beta1"
 
 [libraries]
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -42,6 +43,7 @@ coil-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 browser = { module = "androidx.browser:browser", version.ref = "browser" }
 junit = { module = "junit:junit", version.ref = "junit" }
+mlkit-docscanner = { module = "com.google.android.gms:play-services-mlkit-document-scanner", version.ref = "mlkitDocScanner" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

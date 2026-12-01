@@ -43,5 +43,6 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
     implementation(libs.browser)
+    implementation(libs.mlkit.docscanner)
     testImplementation(libs.junit)
 }

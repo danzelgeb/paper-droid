@@ -34,6 +34,12 @@ class AppContainer(val app: Application) {
     val login = LoginService(baseHttp)
     val messages = Messages()
 
+    /** Files waiting for the upload form (from share intents, pickers, scanner). */
+    val pendingUploads = kotlinx.coroutines.flow.MutableStateFlow<List<dev.danzel.paperdroid.ui.upload.UploadItem>>(emptyList())
+
+    /** Deep-link / quick-action routes waiting for the UI. */
+    val pendingRoute = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
     val activeSession: StateFlow<ServerSession?> =
         connections.active.map { it?.let(sessions::get) }.stateIn(scope, SharingStarted.Eagerly, null)
 }
