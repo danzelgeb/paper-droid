@@ -61,7 +61,7 @@ jobs:
           export PAPERDROID_STORE_FILE="/tmp/release.jks"
           ./gradlew -Dorg.gradle.java.home="$JAVA_HOME" :app:assembleRelease
 
-      - uses: actions/upload-artifact@v4
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@v5
         with:
           name: paper-droid-apk
           path: app/build/outputs/apk/**/*.apk
