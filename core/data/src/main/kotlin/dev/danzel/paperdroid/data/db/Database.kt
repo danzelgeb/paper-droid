@@ -169,6 +169,7 @@ interface CacheDao {
     @Query("DELETE FROM query_order") suspend fun clearAllOrder()
     @Query("DELETE FROM query_meta") suspend fun clearAllMeta()
     @Query("DELETE FROM document") suspend fun clearAllDocuments()
+    @Query("DELETE FROM file") suspend fun clearAllFiles()
 }
 
 @Database(

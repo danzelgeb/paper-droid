@@ -18,7 +18,7 @@ ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
     api(project(":core:network"))
     api(libs.coroutines.android)
-    implementation(libs.room.runtime)
+    api(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.datastore.preferences)

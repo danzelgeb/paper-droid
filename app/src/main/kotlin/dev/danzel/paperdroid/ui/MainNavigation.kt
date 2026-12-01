@@ -24,6 +24,17 @@ import dev.danzel.paperdroid.ui.tasks.TasksIndicator
 import dev.danzel.paperdroid.ui.tasks.TasksScreen
 import dev.danzel.paperdroid.ui.upload.AddMenu
 import dev.danzel.paperdroid.ui.upload.UploadScreen
+import dev.danzel.paperdroid.network.ElementKind
+import dev.danzel.paperdroid.ui.settings.ConnectionsScreen
+import dev.danzel.paperdroid.ui.settings.ElementEditScreen
+import dev.danzel.paperdroid.ui.settings.ElementsScreen
+import dev.danzel.paperdroid.ui.settings.FilterBarConfigScreen
+import dev.danzel.paperdroid.ui.settings.IdentitiesScreen
+import dev.danzel.paperdroid.ui.settings.PermissionsScreen
+import dev.danzel.paperdroid.ui.settings.SettingsNav
+import dev.danzel.paperdroid.ui.settings.SettingsScreen
+import dev.danzel.paperdroid.ui.settings.StorageScreen
+import dev.danzel.paperdroid.ui.settings.TrashScreen
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
@@ -35,6 +46,14 @@ object Routes {
     @Serializable data object Upload
     @Serializable data object Tasks
     @Serializable data object Settings
+    @Serializable data object Connections
+    @Serializable data class Elements(val kind: String)
+    @Serializable data class ElementEdit(val kind: String, val id: Int = -1)
+    @Serializable data object Trash
+    @Serializable data object Permissions
+    @Serializable data object Identities
+    @Serializable data object FilterBarConfig
+    @Serializable data object Storage
 }
 
 @Composable
@@ -98,19 +117,38 @@ fun MainNavigation() {
         composable<Routes.Tasks> {
             WithSession { s -> TasksScreen(s, { nav.popBackStack() }) { nav.navigate(Routes.DocumentDetail(it)) } }
         }
-        composable<Routes.Settings> { SettingsNavigation(onBack = { nav.popBackStack() }, nav = nav) }
+        composable<Routes.Settings> {
+            SettingsScreen(SettingsNav(
+                back = { nav.popBackStack() },
+                connections = { nav.navigate(Routes.Connections) },
+                elements = { nav.navigate(Routes.Elements(it.name)) },
+                trash = { nav.navigate(Routes.Trash) },
+                permissions = { nav.navigate(Routes.Permissions) },
+                identities = { nav.navigate(Routes.Identities) },
+                filterBar = { nav.navigate(Routes.FilterBarConfig) },
+                storage = { nav.navigate(Routes.Storage) },
+            ))
+        }
+        composable<Routes.Connections> { ConnectionsScreen({ nav.popBackStack() }, { nav.navigate(Routes.AddServer) }) { nav.navigate(Routes.Reauth(it)) } }
+        composable<Routes.Elements> { e ->
+            val kind = ElementKind.valueOf(e.toRoute<Routes.Elements>().kind)
+            WithSession { s -> ElementsScreen(s, kind, { nav.popBackStack() }) { id -> nav.navigate(Routes.ElementEdit(kind.name, id ?: -1)) } }
+        }
+        composable<Routes.ElementEdit> { e ->
+            val r = e.toRoute<Routes.ElementEdit>()
+            WithSession { s -> ElementEditScreen(s, ElementKind.valueOf(r.kind), r.id.takeIf { it >= 0 }) { nav.popBackStack() } }
+        }
+        composable<Routes.Trash> { WithSession { s -> TrashScreen(s) { nav.popBackStack() } } }
+        composable<Routes.Permissions> { WithSession { s -> PermissionsScreen(s) { nav.popBackStack() } } }
+        composable<Routes.Identities> { IdentitiesScreen { nav.popBackStack() } }
+        composable<Routes.FilterBarConfig> { FilterBarConfigScreen { nav.popBackStack() } }
+        composable<Routes.Storage> { StorageScreen { nav.popBackStack() } }
         composable<Routes.AddServer> { LoginScreen(onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() }) }
         composable<Routes.Reauth> { e ->
             val r = e.toRoute<Routes.Reauth>()
             LoginScreen(reauthId = r.serverId, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() })
         }
     }
-}
-
-/** Placeholder until the settings phase; replaced below. */
-@Composable
-fun SettingsNavigation(onBack: () -> Unit, nav: NavHostController) {
-    androidx.compose.material3.Text("Einstellungen")
 }
 
 /** Minimal router; full deep-link support follows in the integrations phase. */
