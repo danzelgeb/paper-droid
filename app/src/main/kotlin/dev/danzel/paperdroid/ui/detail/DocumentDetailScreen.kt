@@ -26,7 +26,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -173,7 +172,7 @@ fun DocumentDetailScreen(
                 title = { Text(d?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
                     if (pdf?.canSearch == true) IconButton(onClick = { searchOpen = true }) { Icon(Icons.Default.Search, "Suchen") }
-                    if (d != null) ShareMenu(d, onShare = { o -> scope.launch { share(o) } }, onLinks = { url -> Sharing.copy(ctx, "Link", url); c.messages.show("Link kopiert") }, session)
+                    if (d != null) ShareMenu(d, onShare = { o -> scope.launch { share(o) } }, onLinks = { extra = Extra.SHARE_LINKS })
                     var menu by remember { mutableStateOf(false) }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Mehr") }
@@ -181,7 +180,6 @@ fun DocumentDetailScreen(
                             DropdownMenuItem({ Text("Aktualisieren") }, { menu = false; vm.refresh() }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
                             DropdownMenuItem({ Text("Notizen") }, { menu = false; extra = Extra.NOTES }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.Notes, null) })
                             DropdownMenuItem({ Text("Metadaten") }, { menu = false; extra = Extra.METADATA }, leadingIcon = { Icon(Icons.Default.Info, null) })
-                            DropdownMenuItem({ Text("Share-Links") }, { menu = false; extra = Extra.SHARE_LINKS }, leadingIcon = { Icon(Icons.Default.Link, null) })
                             if (!d?.duplicateDocuments.isNullOrEmpty()) DropdownMenuItem({ Text("Duplikate (${d!!.duplicateDocuments!!.size})") }, { menu = false; extra = Extra.DUPLICATES }, leadingIcon = { Icon(Icons.Default.FileCopy, null) })
                             if (access?.canDelete == true) DropdownMenuItem({ Text("Löschen", color = MaterialTheme.colorScheme.error) }, {
                                 menu = false; if (prefs.confirmDelete) confirmDelete = true else vm.delete()
@@ -267,7 +265,7 @@ private fun PageIndicator(index: Int, count: Int, busy: Boolean, modifier: Modif
 }
 
 @Composable
-private fun ShareMenu(d: Document, onShare: (original: Boolean) -> Unit, onLinks: (String) -> Unit, session: ServerSession) {
+private fun ShareMenu(d: Document, onShare: (original: Boolean) -> Unit, onLinks: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Default.Share, "Teilen") }
@@ -275,10 +273,7 @@ private fun ShareMenu(d: Document, onShare: (original: Boolean) -> Unit, onLinks
             if (d.hasArchive) DropdownMenuItem({ Text("Archiv-PDF teilen") }, { open = false; onShare(false) })
             DropdownMenuItem({ Text("Original teilen") }, { open = false; onShare(true) })
             HorizontalDivider()
-            DropdownMenuItem({ Text("Web-Link kopieren") }, { open = false; onLinks(session.api.webUrl(d.id).toString()) }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
-            DropdownMenuItem({ Text("App-Link kopieren") }, {
-                open = false; onLinks("x-paperless://v1/document/${d.id}?server=${session.connection.url}")
-            }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
+            DropdownMenuItem({ Text("Share-Links") }, { open = false; onLinks() }, leadingIcon = { Icon(Icons.Default.Link, null) })
         }
     }
 }

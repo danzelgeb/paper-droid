@@ -208,7 +208,6 @@ class PaperlessApi(val client: PaperlessClient) {
         }, ShareLink.serializer(), setOf(201, 200))
     suspend fun deleteShareLink(linkId: Int) = client.sendNoContent(client.api("share_links", "$linkId").build(), "DELETE", expected = setOf(204))
     fun shareLinkUrl(slug: String): HttpUrl = ServerUrl.web(client.baseUrl, "share", slug)
-    fun webUrl(docId: Int): HttpUrl = ServerUrl.web(client.baseUrl, "documents", "$docId")
 
     // files (spec 03 §3.7)
     fun thumbnailUrl(doc: Document): HttpUrl = client.api("documents", "${doc.id}", "thumb").apply {
