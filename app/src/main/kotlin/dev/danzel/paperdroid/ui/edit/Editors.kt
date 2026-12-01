@@ -1,5 +1,8 @@
 package dev.danzel.paperdroid.ui.edit
 
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,7 +75,7 @@ fun EditSheet(
             Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             if (onSave != null) {
                 if (busy) CircularProgressIndicator(Modifier.size(24.dp).padding(end = 8.dp), strokeWidth = 2.dp)
-                else TextButton(enabled = saveEnabled, onClick = { busy = true; scope.launch { if (onSave()) onDismiss(); busy = false } }) { Text("Speichern") }
+                else TextButton(enabled = saveEnabled, onClick = { busy = true; scope.launch { if (onSave()) onDismiss(); busy = false } }) { Text(stringResource(R.string.action_save)) }
             }
         }
         Column(Modifier.padding(bottom = 24.dp)) { content() }
@@ -81,7 +84,7 @@ fun EditSheet(
 
 @Composable
 fun TitleEditor(value: String, onChange: (String) -> Unit) {
-    OutlinedTextField(value, onChange, label = { Text("Titel") }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+    OutlinedTextField(value, onChange, label = { Text(stringResource(R.string.field_title)) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
 }
 
 /** Hierarchical display order: parents followed by their children, depth for indentation. */
@@ -107,15 +110,15 @@ fun TagsEditor(lookup: Lookup, selected: List<Int>, suggestions: List<Int>, onCh
     }
     val sugg = suggestions.filter { it !in selected }.mapNotNull { lookup.tagMap[it] }
     if (sugg.isNotEmpty()) Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Default.AutoAwesome, "Vorschläge", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+        Icon(Icons.Default.AutoAwesome, stringResource(R.string.edit_suggestions), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
         FlowRow(Modifier.padding(start = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { sugg.forEach { t -> TagChip(t, Modifier.clickable { onChange(selected + t.id) }) } }
     }
-    SearchField(query, { query = it }, "Tags suchen")
+    SearchField(query, { query = it }, stringResource(R.string.edit_search_tags))
     val tree = tagTree(lookup.tags)
     val filtered = if (query.isBlank()) tree else lookup.tags.filter { it.name.contains(query, true) }.map { it to 0 }
     LazyColumn(Modifier.heightIn(max = 420.dp)) {
         if (onCreate != null && query.isNotBlank() && lookup.tags.none { it.name.equals(query.trim(), true) }) item {
-            OptionRow("„${query.trim()}“ anlegen", false, { Icon(Icons.Default.Add, null) }, {
+            OptionRow(stringResource(R.string.edit_create_named, query.trim()), false, { Icon(Icons.Default.Add, null) }, {
                 val name = query.trim()
                 scope.launch { onCreate(name)?.let { onChange(selected + it.id); query = "" } }
             })
@@ -129,7 +132,7 @@ fun TagsEditor(lookup: Lookup, selected: List<Int>, suggestions: List<Int>, onCh
             ) {
                 Icon(if (on) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank, null)
                 TagChip(t, Modifier.padding(start = 12.dp))
-                if (t.id in suggestions) Icon(Icons.Default.AutoAwesome, "Vorschlag", Modifier.padding(start = 6.dp).size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                if (t.id in suggestions) Icon(Icons.Default.AutoAwesome, stringResource(R.string.edit_suggestion), Modifier.padding(start = 6.dp).size(14.dp), tint = MaterialTheme.colorScheme.primary)
                 if (t.isInboxTag) Text("Inbox", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 6.dp))
             }
         }
@@ -140,7 +143,7 @@ fun TagsEditor(lookup: Lookup, selected: List<Int>, suggestions: List<Int>, onCh
 @Composable
 fun ElementPicker(
     items: List<Pair<Int, String>>, selected: Int?, suggestions: List<Int>, onPick: (Int?) -> Unit,
-    onCreate: (suspend (String) -> Int?)?, noneLabel: String = "Nicht zugewiesen",
+    onCreate: (suspend (String) -> Int?)?, noneLabel: String = str(R.string.edit_not_assigned),
 ) {
     var query by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -148,10 +151,10 @@ fun ElementPicker(
     val sugg = suggestions.filter { it != selected }.mapNotNull { id -> items.firstOrNull { it.first == id } }
     LazyColumn(Modifier.heightIn(max = 460.dp)) {
         if (sugg.isNotEmpty() && query.isBlank()) items(sugg, key = { "s${it.first}" }) { (id, name) ->
-            OptionRow(name, false, { Icon(Icons.Default.AutoAwesome, "Vorschlag", tint = MaterialTheme.colorScheme.primary) }, { onPick(id) })
+            OptionRow(name, false, { Icon(Icons.Default.AutoAwesome, stringResource(R.string.edit_suggestion), tint = MaterialTheme.colorScheme.primary) }, { onPick(id) })
         }
         if (onCreate != null && query.isNotBlank() && items.none { it.second.equals(query.trim(), true) }) item {
-            OptionRow("„${query.trim()}“ anlegen", false, { Icon(Icons.Default.Add, null) }, {
+            OptionRow(stringResource(R.string.edit_create_named, query.trim()), false, { Icon(Icons.Default.Add, null) }, {
                 val name = query.trim()
                 scope.launch { onCreate(name)?.let { onPick(it); query = "" } }
             })
@@ -169,13 +172,13 @@ fun DateEditor(value: LocalDate?, suggestions: List<LocalDate>, onChange: (Local
     var picking by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-            value?.display() ?: "", {}, readOnly = true, label = { Text("Erstellt am") },
+            value?.display() ?: "", {}, readOnly = true, label = { Text(stringResource(R.string.field_created)) },
             modifier = Modifier.fillMaxWidth(), enabled = false,
         )
-        Button(onClick = { picking = true }) { Text("Datum wählen") }
+        Button(onClick = { picking = true }) { Text(stringResource(R.string.cf_pick_date)) }
         val s = suggestions.filter { it != value }
         if (s.isNotEmpty()) {
-            Text("Vorschläge", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.edit_suggestions), style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { s.forEach { d -> FilterChip(false, { onChange(d) }, { Text(d.display()) }) } }
         }
     }
@@ -205,12 +208,12 @@ fun AsnEditor(
         taken?.let { (id, title) ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(enabled = onOpenDocument != null) { onOpenDocument?.invoke(id) }) {
                 Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error)
-                Text("ASN bereits vergeben: $title", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 6.dp))
+                Text(stringResource(R.string.edit_asn_taken, title), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 6.dp))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (nextAsn != null) Button(onClick = { scope.launch { nextAsn()?.let { text = "$it"; onChange(it) } } }) { Text("Nächste freie ASN") }
-            TextButton(onClick = { text = ""; onChange(null) }) { Text("Entfernen") }
+            if (nextAsn != null) Button(onClick = { scope.launch { nextAsn()?.let { text = "$it"; onChange(it) } } }) { Text(stringResource(R.string.edit_next_asn)) }
+            TextButton(onClick = { text = ""; onChange(null) }) { Text(stringResource(R.string.action_remove)) }
         }
     }
 }
@@ -235,10 +238,10 @@ fun PermissionsEditor(lookup: Lookup, value: Permissions, onChange: (Permissions
             }
         }
         if (lookup.users.isEmpty() && lookup.groups.isEmpty()) Text(
-            "Benutzer/Gruppen nicht verfügbar (keine Berechtigung).",
+            stringResource(R.string.edit_users_unavailable),
             Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall,
         )
     }
-    section("Ansehen", value.view) { onChange(value.copy(view = it)) }
-    section("Ändern", value.change) { onChange(value.copy(change = it)) }
+    section(stringResource(R.string.perm_view), value.view) { onChange(value.copy(view = it)) }
+    section(stringResource(R.string.perm_change), value.change) { onChange(value.copy(change = it)) }
 }

@@ -1,5 +1,7 @@
 package dev.danzel.paperdroid.ui.detail
 
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.danzel.paperdroid.AppContainer
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -90,7 +93,7 @@ class DocumentDetailViewModel(private val c: AppContainer, val session: ServerSe
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             if (doc.value == null) _missing.value = e is RequestError.Forbidden
-            c.messages.error(e, "Aktualisieren fehlgeschlagen")
+            c.messages.error(e, str(R.string.msg_refresh_failed))
         } finally {
             _refreshing.value = false
         }
@@ -120,7 +123,7 @@ class DocumentDetailViewModel(private val c: AppContainer, val session: ServerSe
         return try {
             session.documentFile(d, kind) to (if (kind == FileKind.ARCHIVE) "application/pdf" else d.mimeType)
         } catch (e: Exception) {
-            c.messages.error(e, "Download fehlgeschlagen"); null
+            c.messages.error(e, str(R.string.msg_download_failed)); null
         }
     }
 
@@ -129,8 +132,8 @@ class DocumentDetailViewModel(private val c: AppContainer, val session: ServerSe
         val global = l.can(PermissionOp.CHANGE, PermissionResource.DOCUMENT)
         val obj = me == null || ObjectPermissions.canChange(me, d.owner, d.permissions, d.userCanChange)
         val reason = when {
-            !global -> "Keine globale Berechtigung zum Ändern von Dokumenten"
-            !obj -> "Gehört ${l.userName(d.owner)} – nur lesend"
+            !global -> str(R.string.detail_no_global_change)
+            !obj -> str(R.string.detail_owned_by, l.userName(d.owner) ?: "?")
             else -> null
         }
         val canDelete = l.can(PermissionOp.DELETE, PermissionResource.DOCUMENT) && (me == null || ObjectPermissions.canDelete(me, d.owner))
@@ -146,9 +149,9 @@ class DocumentDetailViewModel(private val c: AppContainer, val session: ServerSe
     } catch (e: Exception) {
         c.messages.show(
             when (e) {
-                is RequestError.Forbidden -> "Ändern nicht erlaubt"
-                is RequestError.Transport -> "Nicht gespeichert – ${describe(e)}"
-                else -> "Speichern fehlgeschlagen: ${describe(e)}"
+                is RequestError.Forbidden -> str(R.string.msg_change_forbidden_short)
+                is RequestError.Transport -> str(R.string.msg_not_saved, describe(e))
+                else -> str(R.string.msg_save_failed_reason, describe(e))
             }
         )
         false
@@ -161,43 +164,56 @@ class DocumentDetailViewModel(private val c: AppContainer, val session: ServerSe
             session.deleteDocument(id)
             _deleted.value = true
         } catch (e: Exception) {
-            c.messages.show(if (e is RequestError.Forbidden) "Löschen nicht erlaubt" else "Löschen fehlgeschlagen: ${describe(e)}")
+            c.messages.show(if (e is RequestError.Forbidden) str(R.string.msg_delete_forbidden_short) else str(R.string.msg_delete_failed, describe(e)))
         }
     }
 
     fun addNote(text: String) = viewModelScope.launch {
-        try { session.addNote(id, text) } catch (e: Exception) { c.messages.error(e, "Notiz nicht gespeichert") }
+        try { session.addNote(id, text) } catch (e: Exception) { c.messages.error(e, str(R.string.msg_note_not_saved)) }
     }
 
     fun deleteNote(noteId: Int) = viewModelScope.launch {
-        try { session.deleteNote(id, noteId) } catch (e: Exception) { c.messages.error(e, "Notiz nicht gelöscht") }
+        try { session.deleteNote(id, noteId) } catch (e: Exception) { c.messages.error(e, str(R.string.msg_note_not_deleted)) }
     }
 
+    /** Cached metadata first (offline), then the server's (spec 01 §9). */
     fun loadMetadata() = viewModelScope.launch {
-        try { _metadata.value = session.api.metadata(id) } catch (e: Exception) { c.messages.error(e, "Metadaten") }
+        val version = doc.value?.currentVersionId ?: id
+        session.cachedMetadata(version)?.let { _metadata.value = it }
+        try { _metadata.value = session.refreshMetadata(id, version) } catch (e: Exception) {
+            if (_metadata.value == null) c.messages.error(e, dev.danzel.paperdroid.str(dev.danzel.paperdroid.R.string.detail_metadata))
+        }
+    }
+
+    val kept: StateFlow<Boolean> = session.keptIds.map { id in it }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun toggleKeep() = viewModelScope.launch {
+        val keep = !kept.value
+        session.keep(id, keep)
+        if (keep) doc.value?.let { d -> runCatching { session.documentFile(d, FileKind.ARCHIVE) } }
     }
 
     fun loadShareLinks() = viewModelScope.launch {
-        try { _shareLinks.value = session.api.shareLinks(id) } catch (e: Exception) { c.messages.error(e, "Share-Links") }
+        try { _shareLinks.value = session.api.shareLinks(id) } catch (e: Exception) { c.messages.error(e, str(R.string.detail_share_links)) }
     }
 
     fun createShareLink(expiration: Instant?, archive: Boolean) = viewModelScope.launch {
         try {
             session.api.createShareLink(id, expiration, archive)
             _shareLinks.value = session.api.shareLinks(id)
-        } catch (e: Exception) { c.messages.error(e, "Share-Link anlegen") }
+        } catch (e: Exception) { c.messages.error(e, str(R.string.detail_share_link_create)) }
     }
 
     fun deleteShareLink(linkId: Int) = viewModelScope.launch {
         try {
             session.api.deleteShareLink(linkId)
             _shareLinks.value = _shareLinks.value?.filterNot { it.id == linkId }
-        } catch (e: Exception) { c.messages.error(e, "Share-Link löschen") }
+        } catch (e: Exception) { c.messages.error(e, str(R.string.detail_share_link_delete)) }
     }
 
     fun toast(text: String) = c.messages.show(text)
 
-    suspend fun nextAsn(): Int? = try { session.api.nextAsn() } catch (e: Exception) { c.messages.error(e, "Nächste ASN"); null }
+    suspend fun nextAsn(): Int? = try { session.api.nextAsn() } catch (e: Exception) { c.messages.error(e, str(R.string.detail_next_asn)); null }
 
     /** Another document with this ASN (spec 01 §4.2), null if free. */
     suspend fun asnOwner(asn: Int): Document? = runCatching { session.documentByAsn(asn) }.getOrNull()?.takeIf { it.id != id }

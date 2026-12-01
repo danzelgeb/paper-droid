@@ -1,5 +1,9 @@
 package dev.danzel.paperdroid.ui.settings
 
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
+import dev.danzel.paperdroid.plural
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -54,9 +58,9 @@ import dev.danzel.paperdroid.ui.edit.tagTree
 import kotlinx.coroutines.launch
 
 fun ElementKind.title() = when (this) {
-    ElementKind.TAG -> "Tags"; ElementKind.CORRESPONDENT -> "Korrespondenten"; ElementKind.DOCUMENT_TYPE -> "Dokumenttypen"
-    ElementKind.STORAGE_PATH -> "Speicherpfade"; ElementKind.SAVED_VIEW -> "Gespeicherte Ansichten"; ElementKind.CUSTOM_FIELD -> "Custom Fields"
-    ElementKind.USER -> "Benutzer"; ElementKind.GROUP -> "Gruppen"
+    ElementKind.TAG -> str(R.string.kind_tags); ElementKind.CORRESPONDENT -> str(R.string.kind_correspondents); ElementKind.DOCUMENT_TYPE -> str(R.string.kind_document_types)
+    ElementKind.STORAGE_PATH -> str(R.string.kind_storage_paths); ElementKind.SAVED_VIEW -> str(R.string.kind_saved_views); ElementKind.CUSTOM_FIELD -> str(R.string.kind_custom_fields)
+    ElementKind.USER -> str(R.string.kind_users); ElementKind.GROUP -> str(R.string.kind_groups)
 }
 
 fun ElementKind.permissionResource() = when (this) {
@@ -70,14 +74,14 @@ private data class Row(val id: Int, val name: String, val sub: String?, val dept
 
 private fun rows(kind: ElementKind, l: Lookup): List<Row> {
     fun m(e: MatchingElement, depth: Int = 0, color: String? = null) =
-        Row(e.id, e.name, e.documentCount?.let { "$it Dokumente" }, depth, color, e.owner, e.permissions, e.userCanChange)
+        Row(e.id, e.name, e.documentCount?.let { plural(R.plurals.elements_doc_count, it) }, depth, color, e.owner, e.permissions, e.userCanChange)
     return when (kind) {
-        ElementKind.TAG -> tagTree(l.tags).map { (t, d) -> m(t, d, t.color).copy(sub = listOfNotNull(t.documentCount?.let { "$it Dokumente" }, "Inbox".takeIf { t.isInboxTag }).joinToString(" · ").ifEmpty { null }) }
+        ElementKind.TAG -> tagTree(l.tags).map { (t, d) -> m(t, d, t.color).copy(sub = listOfNotNull(t.documentCount?.let { plural(R.plurals.elements_doc_count, it) }, "Inbox".takeIf { t.isInboxTag }).joinToString(" · ").ifEmpty { null }) }
         ElementKind.CORRESPONDENT -> l.correspondents.map { m(it) }
         ElementKind.DOCUMENT_TYPE -> l.documentTypes.map { m(it) }
         ElementKind.STORAGE_PATH -> l.storagePaths.map { m(it).copy(sub = it.path) }
-        ElementKind.SAVED_VIEW -> l.savedViews.map { Row(it.id, it.name, "${it.filterRules.size} Filterregeln", 0, null, it.owner, it.permissions, it.userCanChange) }
-        ElementKind.CUSTOM_FIELD -> l.customFields.map { Row(it.id, it.name, it.dataTypeRaw + (it.documentCount?.let { n -> " · $n Dokumente" } ?: ""), 0, null, null, null, false) }
+        ElementKind.SAVED_VIEW -> l.savedViews.map { Row(it.id, it.name, plural(R.plurals.elements_rule_count, it.filterRules.size), 0, null, it.owner, it.permissions, it.userCanChange) }
+        ElementKind.CUSTOM_FIELD -> l.customFields.map { Row(it.id, it.name, it.dataTypeRaw + (it.documentCount?.let { n -> " · " + plural(R.plurals.elements_doc_count, n) } ?: ""), 0, null, null, null, false) }
         else -> emptyList()
     }
 }
@@ -99,13 +103,13 @@ fun ElementsScreen(session: ServerSession, kind: ElementKind, onBack: () -> Unit
     val canChangeGlobal = !readOnly && lookup.can(PermissionOp.CHANGE, res)
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text(kind.title()) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } }) },
-        floatingActionButton = { if (canAdd) FloatingActionButton(onClick = { onEdit(null) }) { Icon(Icons.Default.Add, "Anlegen") } },
+        topBar = { TopAppBar(title = { Text(kind.title()) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } }) },
+        floatingActionButton = { if (canAdd) FloatingActionButton(onClick = { onEdit(null) }) { Icon(Icons.Default.Add, stringResource(R.string.action_create)) } },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             SearchField(query, { query = it })
             val list = rows(kind, lookup).filter { query.isBlank() || it.name.contains(query, true) }.let { r -> if (query.isBlank()) r else r.map { it.copy(depth = 0) } }
-            if (list.isEmpty()) Text("Keine Einträge", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (list.isEmpty()) Text(stringResource(R.string.elements_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn {
                 items(list, key = { it.id }) { r ->
                     val me = lookup.me
@@ -117,7 +121,7 @@ fun ElementsScreen(session: ServerSession, kind: ElementKind, onBack: () -> Unit
                         leadingContent = r.color?.let { col -> { Box(Modifier.size(20.dp).clip(CircleShape).background(parseColor(col))) } },
                         trailingContent = {
                             if (r.id in deleting) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            else if (canDelete) IconButton(onClick = { confirm = r }) { Icon(Icons.Default.Delete, "Löschen") }
+                            else if (canDelete) IconButton(onClick = { confirm = r }) { Icon(Icons.Default.Delete, stringResource(R.string.action_delete)) }
                         },
                         modifier = Modifier.clickable(enabled = canChange) { onEdit(r.id) }.padding(start = (r.depth * 20).dp),
                     )
@@ -129,7 +133,7 @@ fun ElementsScreen(session: ServerSession, kind: ElementKind, onBack: () -> Unit
     confirm?.let { r ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("„${r.name}“ löschen?") },
+            title = { Text(stringResource(R.string.elements_delete_title, r.name)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = null
@@ -137,12 +141,12 @@ fun ElementsScreen(session: ServerSession, kind: ElementKind, onBack: () -> Unit
                     scope.launch {
                         // stays visible until the server confirms (spec 01 §7)
                         try { session.api.deleteElement(kind, r.id); session.uncacheElement(kind, r.id) }
-                        catch (e: Exception) { c.messages.error(e, "Löschen fehlgeschlagen") }
+                        catch (e: Exception) { c.messages.error(e, str(R.string.msg_delete_failed_short)) }
                         deleting -= r.id
                     }
-                }) { Text("Löschen", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="date_within_weeks">
+        <item quantity="one">Innerhalb %1$d Woche</item>
+        <item quantity="other">Innerhalb %1$d Wochen</item>
+    </plurals>
+    <plurals name="date_within_months">
+        <item quantity="one">Innerhalb %1$d Monat</item>
+        <item quantity="other">Innerhalb %1$d Monate</item>
+    </plurals>
+    <plurals name="date_within_years">
+        <item quantity="one">Innerhalb %1$d Jahr</item>
+        <item quantity="other">Innerhalb %1$d Jahre</item>
+    </plurals>
+    <plurals name="share_days">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tage</item>
+    </plurals>
+    <plurals name="trash_delete_n">
+        <item quantity="one">%1$d Dokument endgültig löschen?</item>
+        <item quantity="other">%1$d Dokumente endgültig löschen?</item>
+    </plurals>
+    <plurals name="elements_doc_count">
+        <item quantity="one">%1$d Dokument</item>
+        <item quantity="other">%1$d Dokumente</item>
+    </plurals>
+    <plurals name="elements_rule_count">
+        <item quantity="one">%1$d Filterregel</item>
+        <item quantity="other">%1$d Filterregeln</item>
+    </plurals>
+</resources>

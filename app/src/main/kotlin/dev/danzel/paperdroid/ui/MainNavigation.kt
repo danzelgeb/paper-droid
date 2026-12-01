@@ -61,6 +61,9 @@ object Routes {
     @Serializable data object Identities
     @Serializable data object FilterBarConfig
     @Serializable data object Storage
+    @Serializable data class OfflineSync(val serverId: String)
+    @Serializable data object Logs
+    @Serializable data object NetworkScanner
 }
 
 @Composable
@@ -89,18 +92,19 @@ fun MainNavigation() {
     NavHost(nav, startDestination = Routes.Documents) {
         composable<Routes.Documents> {
             WithSession { s ->
-                val canAdd by s.permissions.map { it.test(PermissionOp.ADD, PermissionResource.DOCUMENT) }.collectAsStateWithLifecycle(true)
+                val canAdd by remember(s) { s.permissions.map { it.test(PermissionOp.ADD, PermissionResource.DOCUMENT) } }.collectAsStateWithLifecycle(true)
                 DocumentsScreen(s, DocumentsNav(
                     openDocument = { nav.navigate(Routes.DocumentDetail(it)) },
                     openSettings = { nav.navigate(Routes.Settings) },
                     addServer = { nav.navigate(Routes.AddServer) },
                     reauth = { nav.navigate(Routes.Reauth(it)) },
+                    openConnections = { nav.navigate(Routes.Connections) },
                     toolbarActions = { session ->
                         TasksIndicator(session) { nav.navigate(Routes.Tasks) }
                         androidx.compose.material3.IconButton(onClick = { nav.navigate(Routes.AsnScanner) }) {
-                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.QrCodeScanner, "ASN scannen")
+                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.QrCodeScanner, androidx.compose.ui.res.stringResource(dev.danzel.paperdroid.R.string.asn_scan))
                         }
-                        AddMenu(canAdd, null, scanRequested) { scanRequested = false }
+                        AddMenu(canAdd, { nav.navigate(Routes.NetworkScanner) }, scanRequested) { scanRequested = false }
                     },
                     detailPane = { id, close ->
                         key(id) { DocumentDetailScreen(s, id, onBack = close, onOpenDocument = { nav.navigate(Routes.DocumentDetail(it)) }, isPane = true) }
@@ -151,9 +155,16 @@ fun MainNavigation() {
                 identities = { nav.navigate(Routes.Identities) },
                 filterBar = { nav.navigate(Routes.FilterBarConfig) },
                 storage = { nav.navigate(Routes.Storage) },
+                offlineSync = { nav.navigate(Routes.OfflineSync(it)) },
+                logs = { nav.navigate(Routes.Logs) },
             ))
         }
-        composable<Routes.Connections> { ConnectionsScreen({ nav.popBackStack() }, { nav.navigate(Routes.AddServer) }) { nav.navigate(Routes.Reauth(it)) } }
+        composable<Routes.Connections> {
+            ConnectionsScreen({ nav.popBackStack() }, { nav.navigate(Routes.AddServer) }, { nav.navigate(Routes.OfflineSync(it)) }) { nav.navigate(Routes.Reauth(it)) }
+        }
+        composable<Routes.OfflineSync> { e -> dev.danzel.paperdroid.ui.settings.OfflineSyncScreen(e.toRoute<Routes.OfflineSync>().serverId) { nav.popBackStack() } }
+        composable<Routes.NetworkScanner> { dev.danzel.paperdroid.ui.upload.NetworkScannerScreen { nav.popBackStack() } }
+        composable<Routes.Logs> { dev.danzel.paperdroid.ui.settings.LogsScreen { nav.popBackStack() } }
         composable<Routes.Elements> { e ->
             val kind = ElementKind.valueOf(e.toRoute<Routes.Elements>().kind)
             WithSession { s -> ElementsScreen(s, kind, { nav.popBackStack() }) { id -> nav.navigate(Routes.ElementEdit(kind.name, id ?: -1)) } }
@@ -178,7 +189,7 @@ fun MainNavigation() {
 /** Deep-link router (spec 05 §2): optional server switch, then route. */
 suspend fun handleDeepLink(url: String, nav: NavHostController, container: dev.danzel.paperdroid.AppContainer, onScan: () -> Unit) {
     val link = try { DeepLink.parse(url) } catch (e: DeepLinkError) {
-        container.messages.show("Ungültiger Deep Link: ${e.message}"); return
+        container.messages.error(e); return
     }
     link.server?.let { srv ->
         val match = container.connections.connections.value.orEmpty().firstOrNull { c ->

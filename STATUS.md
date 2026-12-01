@@ -1,13 +1,12 @@
 # Paper Droid – Umsetzungsstand
 
 Android-Umsetzung der Spezifikation in [`spec/`](spec/) (Swift-Paperless-Nachbau für Paperless-ngx).
-Stand: 2026-12-01.
+Stand: 2026-12-01 (Phase 8, 9 und i18n).
 
 ## Vereinbarter Rahmen
 
 - **Paket / Name:** `dev.danzel.paperdroid` / „Paper Droid“
-- **Umfang erste Ausbaustufe:** Online-Version mit Cache. Die volle Offline-Sync-Engine
-  (02-architektur §5) folgt danach.
+- **Umfang:** Online-Version mit Cache (Phasen 0–7), danach Offline-Sync (Phase 8), Nebensachen (Phase 9) und i18n.
 - **Bewusst weggelassen:** Tip Jar, Wechsel des App-Icons, anonyme Telemetrie
 - **Toolchain:** Android SDK unter `~/Android/Sdk`, JDK 17, Gradle 8.14.3, AGP 8.11, Kotlin 2.2,
   compileSdk 36, minSdk 26
@@ -18,8 +17,8 @@ Stand: 2026-12-01.
 |---|---|
 | `:core:model` (reines Kotlin) | Domain-Modelle mit tolerantem JSON, Filterzustand ↔ Filterregeln ↔ Query-Parameter, Custom-Field-Query-Baum, Sortierung, Feature-Gates, Objekt-Berechtigungen, Tasks (beide API-Formen), Deep-Link-Parser, Monetary-Format, Dateinamensregel |
 | `:core:network` (reines Kotlin, OkHttp) | API-Client: Header, Token- und CSRF-Auth, Versionserkennung inkl. 406-Neuprüfung, GET-Retry, Fehlerklassifikation, Paging mit Schema-Fix für `next`, alle Endpunkte, Request-Bodies, Login-Probe, Passwort-Login mit TOTP, OIDC/PKCE |
-| `:core:data` (Android) | Room-Cache (Server, Stammdaten, Dokumente, `query_order`/`query_meta`, Notizen, Datei-Index), verschlüsselter Speicher für Tokens und Zertifikate (Keystore AES-GCM), `ConnectionManager`, `ServerSession` (Repository: Lesen aus der DB, Schreiben erst an den Server), Datei-Cache mit ETag/304 und LRU-Budget von 500 MB, `NetworkMonitor` |
-| `:app` (Compose, Material 3) | alle Screens, Navigation, manueller DI-Container (`AppContainer`) |
+| `:core:data` (Android) | Room-Cache (Server, Stammdaten, Dokumente, `query_order`/`query_meta`, Notizen, Datei-Index, Offline-Markierungen, Sync-Zustand, Lösch-Log), `SyncEngine`/`SyncPlan`, `AppLog`, `TransferStats`, verschlüsselter Speicher für Tokens und Zertifikate (Keystore AES-GCM), `ConnectionManager`, `ServerSession` (Repository: Lesen aus der DB, Schreiben erst an den Server), Datei-Cache mit ETag/304 und LRU-Budget von 500 MB, `NetworkMonitor` |
+| `:app` (Compose, Material 3) | alle Screens, Navigation, manueller DI-Container (`AppContainer`), `SyncWorker` (WorkManager), eSCL-Netzwerkscanner, String-Ressourcen (en/de) |
 
 Zwei Abweichungen vom ursprünglichen Plan:
 - Es gibt **eine** Modellschicht statt getrennter Wire- und Domain-Klassen. Wo Server-Formen variieren, bleibt das Roh-JSON erhalten.
@@ -122,15 +121,42 @@ Zwei Abweichungen vom ursprünglichen Plan:
 - [x] Deep Links `x-paperless://v1/…`: `document` (mit `edit=` für Feld oder Notizen), `scan`, `clear_filter`, `open_filter/…`, `close_filter`, `set_filter` mit allen Parametern, Serverwechsel über `server=`, Fehlermeldungen
 - [x] OIDC/SSO (siehe Phase 2)
 
+### Phase 8: Offline und Sync (02-architektur §4–5)
+- [x] Sync-Engine (`SyncEngine`) mit den Phasen elements → reconcile (Löschabgleich, Delta über Wasserzeichen, Mitgliedschaft) → seed → fill → files; Planung rein funktional in `SyncPlan` (getestet)
+- [x] Auslöser: App-Start/Vordergrund, Serverwechsel, Pull-to-Refresh, neuer Server, Netz-/VPN-Wechsel, Öffnen einer Liste (Seite 1 sofort, Reihenfolge der ganzen Liste im Hintergrund)
+- [x] WorkManager: leichter Sync aller Server alle 3 h, schwerer Sync (fill + files) täglich bei WLAN und Laden
+- [x] Offline-Modi „Zuletzt angesehen“ und „Gesamte Bibliothek“, Sync über Mobilfunk, Datensparmodus pausiert
+- [x] „Offline behalten“ für einzelne Dokumente (Kontextmenü, Detail) und Saved Views, virtuelle Ansicht „Offline behalten“, Offline-Symbol in der Liste
+- [x] Bildschirm „Offline & Sync“: Schritt mit Fortschritt, zuletzt aktualisiert, Fehler je Schritt/Liste, Dateien lokal/im Download, Speicher, Datenmenge pro Kategorie
+- [x] Lösch-Log gegen Wiederauftauchen, Reparatur-Walk (≤ 1×/h), Aufräumen von Ad-hoc-Abfragen (20 behalten), Kürzen langer, ungesehener Listen, verwaiste Dokumentzeilen
+- [x] LRU-Budget nimmt offline behaltene Dokumente und Bibliotheksdateien aus; Download pausiert unter 500 MB freiem Speicher
+- [x] Lokale Filterauswertung (`LocalFilter`, getestet): geänderte Dokumente verschwinden sofort aus nicht mehr passenden Listen
+- [x] Datei-Metadaten werden gecacht und offline angezeigt
+- [x] DB-Schema 2 mit additiver Auto-Migration
+
+### Phase 9: Nebensachen
+- [x] Netzwerkscanner über eSCL/AirScan: NSD-Discovery (`_uscans`/`_uscan`), Fähigkeiten (XML, getestet), Scan-Jobs mit 503-Retry und Timeout, Seiten werden zu einem PDF zusammengeführt
+- [x] Logs anzeigen, filtern, exportieren; Hosts und Tokens werden maskiert (getestet); Absturzprotokoll
+- [x] What's New: Release Notes von GitHub, automatisch nach einem Update, sonst unter Einstellungen → Über
+- [x] Datentransfer-Statistik (API, Vorschaubilder, Dokumente, Hintergrund, Sonstiges)
+- [x] Ladebildschirm mit Timeout und „Server wechseln“ / „Abmelden“
+- [x] Hilfe-Link bei Fehlern (Berechtigungen, Zertifikate, lokales Netz, Versionen) → Abschnitt „Troubleshooting“ in der README
+
+### Internationalisierung
+- [x] Alle Texte in `strings.xml`: Englisch als Basis, Deutsch in `values-de`, Pluralformen
+- [x] Sprache pro App in den Systemeinstellungen (Android 13+, generierte Locale-Config), Einstieg unter Einstellungen → Sprache
+- [x] Fehlertexte der reinen Kotlin-Module (Deep Links, OIDC) und des Intent-Uploads sind englisch; die App ergänzt den lokalisierten Rahmen
+
 ## Tests und Verifikation
 
 | Was | Ergebnis |
 |---|---|
-| `:core:model` Unit-Tests (Filter, Modelle, Deep Links, ASN-Muster) | 28/28 grün |
-| `:app` Unit-Test (Namensauflösung beim Intent-Upload) | 1/1 grün |
+| `:core:model` Unit-Tests (Filter, Modelle, Deep Links, ASN-Muster, lokale Filterauswertung) | 31/31 grün |
+| `:core:data` Unit-Tests (`SyncPlan`, Log-Maskierung) | 5/5 grün |
+| `:app` Unit-Tests (Namensauflösung beim Intent-Upload, eSCL-Fähigkeiten und -Einstellungen) | 3/3 grün |
 | `:core:network` gegen MockWebServer (Header, 406-Neuprüfung, Paging, CSRF, Fehler, PATCH-Body, Multipart, Login) | 10/10 grün |
 | `LiveServerIT` gegen echten **Paperless-ngx 3.5.1** (Docker) | grün. Geprüft: Login, Versionen, Stammdaten-CRUD, Upload mit Task, Filterliste, PATCH, ASN, Notizen, Download mit ETag/304, Share-Links, Saved-View-Rundlauf, Papierkorb |
-| `assembleDebug` | erfolgreich |
+| `assembleDebug`, `lintDebug` | erfolgreich, keine Lint-Fehler |
 
 Den Live-Test führst du so aus:
 
@@ -142,44 +168,32 @@ Beachte zwei Punkte:
 - Benutze `localhost`, nicht `127.0.0.1`, sonst antwortet Django wegen `ALLOWED_HOSTS` mit 400.
 - `/api/token/` drosselt auf etwa einen Login pro Minute. Gib deshalb einen Token mit.
 
-**Nicht verifiziert:** Die App lief noch auf **keinem Gerät und keinem Emulator**, weil auf dem Rechner zu wenig RAM frei war. Die Compose-UI ist bisher nur kompiliert, nicht interaktiv getestet. Ungetestet sind auch OIDC gegen einen echten Identity-Provider, mTLS, der ML-Kit-Dokumentscanner (braucht Google Play Services), der ASN-Kamera-Scanner, die App-Sperre und der Intent-Upload.
+**Nicht verifiziert:** Die App lief noch auf **keinem Gerät und keinem Emulator**, weil auf dem Rechner zu wenig RAM frei war. Die Compose-UI ist bisher nur kompiliert, nicht interaktiv getestet. Ungetestet sind auch die Sync-Engine gegen einen echten Server, WorkManager, der Netzwerkscanner, OIDC gegen einen echten Identity-Provider, mTLS, der ML-Kit-Dokumentscanner (braucht Google Play Services), der ASN-Kamera-Scanner, die App-Sperre und der Intent-Upload.
 
 ## Von dir zu entscheiden
 
-1. **Upload per Intent standardmäßig aus?** Derzeit aus und nur über einen Schalter in den Einstellungen aktivierbar, weil sonst jede installierte App unbemerkt Dateien auf den Server laden kann. Alternativen: standardmäßig an oder Schutz über eine eigene Berechtigung. Eine eigene Berechtigung können Tasker & Co. allerdings meist nicht anfordern.
-2. **Schonfrist der App-Sperre:** Derzeit sperrt die App erst nach mehr als 10 s im Hintergrund, damit Datei-Picker, Scanner und Custom Tabs nicht jedes Mal eine Entsperrung auslösen. Die Spec verlangt eine Entsperrung nach jeder Rückkehr. Soll es bei 10 s bleiben, einen anderen Wert geben oder einstellbar sein?
-3. **Wann kommt Phase 8 (Offline und Sync)?** Laut Absprache erst auf ausdrücklichen Wunsch. Die Alternative wäre, zuerst die Punkte unter „Qualität und Feinschliff“ abzuarbeiten (Gerätetest, strings.xml, Release-Build, CI).
-4. **Gerätetest:** Auf diesem Rechner sind nur etwa 1,5 GB RAM frei, zu wenig für einen Emulator. Möglich wären ein echtes Gerät per USB/ADB, RAM freimachen oder ein anderer Rechner.
+1. **Upload per Intent standardmäßig aus?** Derzeit aus und nur über einen Schalter in den Einstellungen aktivierbar.
+2. **Schonfrist der App-Sperre:** Derzeit 10 s. Die Spec verlangt eine Entsperrung nach jeder Rückkehr.
+3. **Gerätetest:** Die App lief noch auf keinem Gerät und keinem Emulator.
 
 ## Offen
 
-### Phase 8: Offline und Sync (02-architektur §4–5)
-- [ ] Sync-Engine mit den Phasen elements → reconcile (Löschabgleich, Delta über Wasserzeichen, Mitgliedschaft) → seed → fill → files
-- [ ] WorkManager-Jobs für leichte und schwere Syncs, auch für inaktive Server
-- [ ] Offline-Modi „Zuletzt angesehen“ und „Gesamte Bibliothek“; Sync über Mobilfunk; Low-Data-Modus
-- [ ] „Offline behalten“ für einzelne Dokumente und Saved Views, inkl. der virtuellen Ansicht
-- [ ] Bildschirm „Offline & Sync“: Fortschritt, Fehler, Speicher, Datenmenge pro Kategorie
-- [ ] Lösch-Log gegen Wiederauftauchen von Dokumenten, Reparatur-Walk, Aufräumen von Ad-hoc-Abfragen
-- [ ] Lokale Filterauswertung, damit geänderte Dokumente sofort aus nicht mehr passenden Listen verschwinden. Bisher wird stattdessen Seite 1 neu geladen.
-
-### Phase 9: Nebensachen
-- [ ] Netzwerkscanner über eSCL/AirScan (05 §5): NSD-Discovery, Fähigkeiten, Scan-Jobs, Seiten zu einem PDF zusammenführen
-- [ ] Logs anzeigen und exportieren; Hosts und Tokens in Logs maskieren
-- [ ] What's New / Release Notes
-- [ ] Datentransfer-Statistik: `TransferListener` ist vorbereitet, aber noch nicht angebunden
-- [ ] Ladebildschirm mit Timeout und den Optionen „Server wechseln“ / „Abmelden“
-- [ ] Hinweis auf eine Doku-Seite bei Fehlern
-
 ### Qualität und Feinschliff
-- [ ] **Test auf Gerät oder Emulator**, danach UI-Fehler beheben (höchste Priorität)
+- [ ] **Test auf Gerät oder Emulator**, danach UI-Fehler beheben (höchste Priorität). Ungetestet sind insbesondere Sync, WorkManager, Netzwerkscanner, OIDC, mTLS, App-Sperre und Intent-Upload.
 - [ ] Screenshot- oder UI-Tests der Compose-Screens (z. B. Roborazzi oder Paparazzi)
-- [ ] Texte nach `strings.xml` auslagern (derzeit hart auf Deutsch im Code), dann weitere Sprachen
-- [ ] Release-Build: R8/ProGuard-Regeln für kotlinx.serialization und Room, Signierung, App-Icon
-- [ ] CI-Workflow (Forgejo Actions): `./gradlew test assembleDebug`
+- [ ] Weitere Sprachen
+- [ ] Release-Build: R8/ProGuard-Regeln für kotlinx.serialization und Room (derzeit `isMinifyEnabled = false`)
+- [ ] Bibliotheken größer als ein 10-Minuten-Fenster von WorkManager laden über mehrere Läufe; bei Bedarf Foreground-Worker
 - [ ] Bekannte Vereinfachungen:
   - Saved-View-Filterregeln lassen sich nur über die Dokumentliste ändern
   - Bei Custom Fields vom Typ Dokumentlink zeigen bestehende Links nur `#ID` statt des Titels
   - Der Legacy-Deep-Link `edit=true` öffnet nur das Dokument
+  - Neu passende Dokumente erscheinen in einer Liste erst nach dem nächsten Laden/Sync (nur das Herausfallen wird lokal ausgewertet)
+
+### Erledigt seit dem letzten Stand
+- CI (GitHub und Forgejo) und optionale Release-Signierung
+- mTLS nutzt Zertifikate aus dem Android-Schlüsselspeicher (zusätzlich zum PKCS#12-Import)
+- Share-Links liegen unter dem Teilen-Button; lokal gebaute Web-/App-Links entfallen
 
 ## Testserver
 

@@ -15,6 +15,7 @@ class SessionRegistry(
     private val contentRoot: File,
     private val network: NetworkMonitor,
     private val scope: CoroutineScope,
+    private val transfer: dev.danzel.paperdroid.network.TransferListener? = null,
 ) {
     private val sessions = mutableMapOf<String, Pair<String, ServerSession>>()
 
@@ -34,6 +35,7 @@ class SessionRegistry(
             network = network,
             connections = connections,
             scope = scope,
+            transfer = transfer,
         )
         sessions[c.id] = fp to s
         return s

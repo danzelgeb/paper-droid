@@ -1,5 +1,10 @@
 package dev.danzel.paperdroid.ui.filter
 
+import dev.danzel.paperdroid.str
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
+import dev.danzel.paperdroid.plural
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -76,8 +81,8 @@ fun ItemFilterSheet(title: String, items: List<Pair<Int, String>>, value: Filter
     }
     val selected = when (value) { is FilterItem.AnyOf -> value.ids; is FilterItem.NoneOf -> value.ids; else -> emptyList() }
     Column {
-        SheetTitle(title) { TextButton(onClick = { onChange(FilterItem.Any) }) { Text("Zurücksetzen") } }
-        val modes = listOf(ItemMode.ANY_OF to "Eines von", ItemMode.NONE_OF to "Keines von")
+        SheetTitle(title) { TextButton(onClick = { onChange(FilterItem.Any) }) { Text(stringResource(R.string.action_reset)) } }
+        val modes = listOf(ItemMode.ANY_OF to stringResource(R.string.filter_any_of), ItemMode.NONE_OF to stringResource(R.string.filter_none_of))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             modes.forEachIndexed { i, (m, label) ->
                 SegmentedButton(mode == m || (m == ItemMode.ANY_OF && mode != ItemMode.NONE_OF), {
@@ -89,8 +94,8 @@ fun ItemFilterSheet(title: String, items: List<Pair<Int, String>>, value: Filter
         SearchField(query, { query = it })
         LazyColumn(Modifier.heightIn(max = 520.dp)) {
             item {
-                OptionRow("Beliebig", mode == ItemMode.ANY, { RadioButton(mode == ItemMode.ANY, null) }, { onChange(FilterItem.Any) })
-                OptionRow("Nicht zugewiesen", mode == ItemMode.NOT_ASSIGNED, { RadioButton(mode == ItemMode.NOT_ASSIGNED, null) }, { onChange(FilterItem.NotAssigned) })
+                OptionRow(stringResource(R.string.filter_any), mode == ItemMode.ANY, { RadioButton(mode == ItemMode.ANY, null) }, { onChange(FilterItem.Any) })
+                OptionRow(stringResource(R.string.edit_not_assigned), mode == ItemMode.NOT_ASSIGNED, { RadioButton(mode == ItemMode.NOT_ASSIGNED, null) }, { onChange(FilterItem.NotAssigned) })
             }
             items(items.filter { query.isBlank() || it.second.contains(query, true) }, key = { it.first }) { (id, name) ->
                 val on = id in selected
@@ -125,17 +130,17 @@ fun TagFilterSheet(tags: List<Tag>, value: TagFilter, onChange: (TagFilter) -> U
         }
     )
     Column {
-        SheetTitle("Tags") { TextButton(onClick = { onChange(TagFilter.Any) }) { Text("Zurücksetzen") } }
+        SheetTitle(stringResource(R.string.kind_tags)) { TextButton(onClick = { onChange(TagFilter.Any) }) { Text(stringResource(R.string.action_reset)) } }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            SegmentedButton(!allMode, { emit(false, include, emptyList()) }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Eines davon") }
-            SegmentedButton(allMode, { onChange(TagFilter.AllOf(include, exclude)) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("Alle") }
+            SegmentedButton(!allMode, { emit(false, include, emptyList()) }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.filter_one_of_them)) }
+            SegmentedButton(allMode, { onChange(TagFilter.AllOf(include, exclude)) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.filter_all)) }
         }
-        if (allMode) Text("Antippen: einschließen → ausschließen → aus", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        if (allMode) Text(stringResource(R.string.filter_tag_cycle_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         SearchField(query, { query = it })
         LazyColumn(Modifier.heightIn(max = 520.dp)) {
             item {
-                OptionRow("Beliebig", value == TagFilter.Any, { RadioButton(value == TagFilter.Any, null) }, { onChange(TagFilter.Any) })
-                OptionRow("Keine Tags", value == TagFilter.NotAssigned, { RadioButton(value == TagFilter.NotAssigned, null) }, { onChange(TagFilter.NotAssigned) })
+                OptionRow(stringResource(R.string.filter_any), value == TagFilter.Any, { RadioButton(value == TagFilter.Any, null) }, { onChange(TagFilter.Any) })
+                OptionRow(stringResource(R.string.filter_no_tags), value == TagFilter.NotAssigned, { RadioButton(value == TagFilter.NotAssigned, null) }, { onChange(TagFilter.NotAssigned) })
             }
             items(tags.filter { query.isBlank() || it.name.contains(query, true) }, key = { it.id }) { t ->
                 val inc = t.id in include
@@ -157,7 +162,7 @@ fun TagFilterSheet(tags: List<Tag>, value: TagFilter, onChange: (TagFilter) -> U
                     )
                     TagChip(t, Modifier.padding(start = 12.dp))
                     t.parent?.let { pid -> tags.firstOrNull { it.id == pid } }?.let {
-                        Text("in ${it.name}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 8.dp))
+                        Text(stringResource(R.string.filter_in_parent, it.name), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
             }
@@ -173,20 +178,20 @@ fun AsnFilterSheet(value: AsnFilter, onChange: (AsnFilter) -> Unit) {
     val n = number.toIntOrNull()
     Column(Modifier.padding(bottom = 16.dp)) {
         SheetTitle("ASN")
-        OptionRow("Beliebig", value == AsnFilter.Any, { RadioButton(value == AsnFilter.Any, null) }, { onChange(AsnFilter.Any) })
-        OptionRow("Ohne ASN", value == AsnFilter.IsNull, { RadioButton(value == AsnFilter.IsNull, null) }, { onChange(AsnFilter.IsNull) })
-        OptionRow("Mit ASN", value == AsnFilter.IsNotNull, { RadioButton(value == AsnFilter.IsNotNull, null) }, { onChange(AsnFilter.IsNotNull) })
+        OptionRow(stringResource(R.string.filter_any), value == AsnFilter.Any, { RadioButton(value == AsnFilter.Any, null) }, { onChange(AsnFilter.Any) })
+        OptionRow(stringResource(R.string.filter_asn_null), value == AsnFilter.IsNull, { RadioButton(value == AsnFilter.IsNull, null) }, { onChange(AsnFilter.IsNull) })
+        OptionRow(stringResource(R.string.filter_asn_not_null), value == AsnFilter.IsNotNull, { RadioButton(value == AsnFilter.IsNotNull, null) }, { onChange(AsnFilter.IsNotNull) })
         OutlinedTextField(
             number, { number = it.filter(Char::isDigit); it.filter(Char::isDigit).toIntOrNull()?.let { v ->
                 onChange(when (value) { is AsnFilter.GreaterThan -> AsnFilter.GreaterThan(v); is AsnFilter.LessThan -> AsnFilter.LessThan(v); else -> AsnFilter.EqualTo(v) })
             } },
-            label = { Text("Nummer") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            label = { Text(stringResource(R.string.filter_number)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(value is AsnFilter.EqualTo, { n?.let { onChange(AsnFilter.EqualTo(it)) } }, { Text("= gleich") }, enabled = n != null)
-            FilterChip(value is AsnFilter.GreaterThan, { n?.let { onChange(AsnFilter.GreaterThan(it)) } }, { Text("> größer") }, enabled = n != null)
-            FilterChip(value is AsnFilter.LessThan, { n?.let { onChange(AsnFilter.LessThan(it)) } }, { Text("< kleiner") }, enabled = n != null)
+            FilterChip(value is AsnFilter.EqualTo, { n?.let { onChange(AsnFilter.EqualTo(it)) } }, { Text(stringResource(R.string.filter_eq)) }, enabled = n != null)
+            FilterChip(value is AsnFilter.GreaterThan, { n?.let { onChange(AsnFilter.GreaterThan(it)) } }, { Text(stringResource(R.string.filter_gt)) }, enabled = n != null)
+            FilterChip(value is AsnFilter.LessThan, { n?.let { onChange(AsnFilter.LessThan(it)) } }, { Text(stringResource(R.string.filter_lt)) }, enabled = n != null)
         }
     }
 }
@@ -195,11 +200,11 @@ fun AsnFilterSheet(value: AsnFilter, onChange: (AsnFilter) -> Unit) {
 
 fun DateRange.label(): String = when (this) {
     is DateRange.Within -> when (unit) {
-        DateUnit.WEEK -> "Innerhalb ${-n} Woche(n)"; DateUnit.MONTH -> "Innerhalb ${-n} Monat(en)"; DateUnit.YEAR -> "Innerhalb ${-n} Jahr(en)"
+        DateUnit.WEEK -> plural(R.plurals.date_within_weeks, -n); DateUnit.MONTH -> plural(R.plurals.date_within_months, -n); DateUnit.YEAR -> plural(R.plurals.date_within_years, -n)
     }
-    DateRange.CurrentYear -> "Dieses Jahr"; DateRange.CurrentMonth -> "Dieser Monat"; DateRange.Today -> "Heute"
-    DateRange.Yesterday -> "Gestern"; DateRange.PreviousWeek -> "Vorige Woche"; DateRange.PreviousMonth -> "Voriger Monat"
-    DateRange.PreviousQuarter -> "Voriges Quartal"; DateRange.PreviousYear -> "Voriges Jahr"
+    DateRange.CurrentYear -> str(R.string.date_this_year); DateRange.CurrentMonth -> str(R.string.date_this_month); DateRange.Today -> str(R.string.date_today)
+    DateRange.Yesterday -> str(R.string.date_yesterday); DateRange.PreviousWeek -> str(R.string.date_prev_week); DateRange.PreviousMonth -> str(R.string.date_prev_month)
+    DateRange.PreviousQuarter -> str(R.string.date_prev_quarter); DateRange.PreviousYear -> str(R.string.date_prev_year)
 }
 
 fun DateFilter.label(): String? = when (this) {
@@ -214,18 +219,18 @@ fun DateFilterSheet(
     onChange: (created: DateFilter, added: DateFilter, modified: DateFilter) -> Unit,
 ) {
     var tab by remember { mutableStateOf(0) }
-    val tabs = buildList { add("Erstellt"); add("Hinzugefügt"); if (features.dateFilterModified || modified != DateFilter.Any) add("Geändert") }
+    val tabs = buildList { add(str(R.string.field_created_short)); add(str(R.string.field_added)); if (features.dateFilterModified || modified != DateFilter.Any) add(str(R.string.field_modified)) }
     val current = listOf(created, added, modified)[tab]
     fun set(v: DateFilter) = when (tab) { 0 -> onChange(v, added, modified); 1 -> onChange(created, v, modified); else -> onChange(created, added, v) }
     var picking by remember { mutableStateOf<Int?>(null) } // 0 = start, 1 = end
     val between = current as? DateFilter.Between
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        SheetTitle("Datum") { TextButton(onClick = { onChange(DateFilter.Any, DateFilter.Any, DateFilter.Any) }) { Text("Zurücksetzen") } }
+        SheetTitle(stringResource(R.string.field_date)) { TextButton(onClick = { onChange(DateFilter.Any, DateFilter.Any, DateFilter.Any) }) { Text(stringResource(R.string.action_reset)) } }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             tabs.forEachIndexed { i, l -> SegmentedButton(tab == i, { tab = i }, SegmentedButtonDefaults.itemShape(i, tabs.size)) { Text(l) } }
         }
-        OptionRow("Beliebig", current == DateFilter.Any, { RadioButton(current == DateFilter.Any, null) }, { set(DateFilter.Any) })
+        OptionRow(stringResource(R.string.filter_any), current == DateFilter.Any, { RadioButton(current == DateFilter.Any, null) }, { set(DateFilter.Any) })
         val ranges = buildList {
             add(DateRange.Within(-1, DateUnit.WEEK)); add(DateRange.Within(-1, DateUnit.MONTH)); add(DateRange.Within(-3, DateUnit.MONTH))
             add(DateRange.Within(-1, DateUnit.YEAR)); add(DateRange.CurrentYear); add(DateRange.CurrentMonth); add(DateRange.Today); add(DateRange.Yesterday)
@@ -235,10 +240,10 @@ fun DateFilterSheet(
             val on = (current as? DateFilter.Range)?.range == r
             OptionRow(r.label(), on, { RadioButton(on, null) }, { set(DateFilter.Range(r)) })
         }
-        OptionRow("Zeitraum", between != null, { RadioButton(between != null, null) }, { set(DateFilter.Between(null, null)) })
+        OptionRow(stringResource(R.string.filter_period), between != null, { RadioButton(between != null, null) }, { set(DateFilter.Between(null, null)) })
         if (between != null) Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(between.start != null, { picking = 0 }, { Text("Von: " + (between.start?.display() ?: "–")) })
-            FilterChip(between.end != null, { picking = 1 }, { Text("Bis: " + (between.end?.display() ?: "–")) })
+            FilterChip(between.start != null, { picking = 0 }, { Text(stringResource(R.string.filter_from, between.start?.display() ?: "–")) })
+            FilterChip(between.end != null, { picking = 1 }, { Text(stringResource(R.string.filter_to, between.end?.display() ?: "–")) })
         }
         picking?.let { which ->
             DatePickerSheet(if (which == 0) between?.start else between?.end, { picking = null }) { d ->
@@ -254,8 +259,8 @@ fun DateFilterSheet(
 @Composable
 fun DuplicatesSheet(value: DuplicatesFilter, onChange: (DuplicatesFilter) -> Unit) {
     Column(Modifier.padding(bottom = 16.dp)) {
-        SheetTitle("Duplikate")
-        listOf(DuplicatesFilter.ANY to "Beliebig", DuplicatesFilter.WITH to "Mit Duplikaten", DuplicatesFilter.WITHOUT to "Ohne Duplikate").forEach { (v, l) ->
+        SheetTitle(stringResource(R.string.filter_duplicates))
+        listOf(DuplicatesFilter.ANY to stringResource(R.string.filter_any), DuplicatesFilter.WITH to stringResource(R.string.filter_with_duplicates), DuplicatesFilter.WITHOUT to stringResource(R.string.filter_without_duplicates)).forEach { (v, l) ->
             OptionRow(l, value == v, { RadioButton(value == v, null) }, { onChange(v) })
         }
     }
@@ -264,10 +269,10 @@ fun DuplicatesSheet(value: DuplicatesFilter, onChange: (DuplicatesFilter) -> Uni
 // ------------------------------------------------------------------ sorting
 
 fun SortField.label(customFields: Map<Int, CustomField> = emptyMap()): String = when (this) {
-    SortField.ASN -> "ASN"; SortField.CORRESPONDENT -> "Korrespondent"; SortField.TITLE -> "Titel"
-    SortField.DOCUMENT_TYPE -> "Dokumenttyp"; SortField.CREATED -> "Erstellt"; SortField.ADDED -> "Hinzugefügt"
-    SortField.MODIFIED -> "Geändert"; SortField.STORAGE_PATH -> "Speicherpfad"; SortField.OWNER -> "Eigentümer"
-    SortField.NOTES -> "Notizen"; SortField.PAGE_COUNT -> "Seitenzahl"; SortField.SCORE -> "Relevanz"
+    SortField.ASN -> "ASN"; SortField.CORRESPONDENT -> str(R.string.field_correspondent); SortField.TITLE -> str(R.string.field_title)
+    SortField.DOCUMENT_TYPE -> str(R.string.field_document_type); SortField.CREATED -> str(R.string.field_created_short); SortField.ADDED -> str(R.string.field_added)
+    SortField.MODIFIED -> str(R.string.field_modified); SortField.STORAGE_PATH -> str(R.string.field_storage_path); SortField.OWNER -> str(R.string.field_owner)
+    SortField.NOTES -> str(R.string.field_notes); SortField.PAGE_COUNT -> str(R.string.field_page_count); SortField.SCORE -> str(R.string.field_score)
     else -> customFieldId?.let { customFields[it]?.name } ?: raw
 }
 
@@ -277,12 +282,12 @@ fun SortSheet(value: Sorting, customFields: List<CustomField>, onChange: (Sortin
     val fields = SortField.KNOWN + customFields.map { SortField.customField(it.id) } +
         listOfNotNull(value.field.takeIf { it !in SortField.KNOWN && it.customFieldId == null })
     Column {
-        SheetTitle("Sortierung")
+        SheetTitle(stringResource(R.string.field_sorting))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             SegmentedButton(!value.descending, { onChange(value.copy(descending = false)) }, SegmentedButtonDefaults.itemShape(0, 2),
-                icon = { Icon(Icons.Default.ArrowUpward, null) }) { Text("Aufsteigend") }
+                icon = { Icon(Icons.Default.ArrowUpward, null) }) { Text(stringResource(R.string.sort_ascending)) }
             SegmentedButton(value.descending, { onChange(value.copy(descending = true)) }, SegmentedButtonDefaults.itemShape(1, 2),
-                icon = { Icon(Icons.Default.ArrowDownward, null) }) { Text("Absteigend") }
+                icon = { Icon(Icons.Default.ArrowDownward, null) }) { Text(stringResource(R.string.sort_descending)) }
         }
         LazyColumn(Modifier.heightIn(max = 520.dp)) {
             items(fields, key = { it.raw }) { f ->

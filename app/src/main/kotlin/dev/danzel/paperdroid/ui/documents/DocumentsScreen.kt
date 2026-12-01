@@ -69,7 +69,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
 import dev.danzel.paperdroid.container
+import dev.danzel.paperdroid.helpUrl
 import dev.danzel.paperdroid.data.ServerSession
 import dev.danzel.paperdroid.describe
 import dev.danzel.paperdroid.model.Document
@@ -87,6 +92,7 @@ data class DocumentsNav(
     val openSettings: () -> Unit,
     val addServer: () -> Unit,
     val reauth: (String) -> Unit,
+    val openConnections: () -> Unit = {},
     val toolbarActions: @Composable (ServerSession) -> Unit = {},
     val detailPane: (@Composable (id: Int, onClose: () -> Unit) -> Unit)? = null,
 )
@@ -110,6 +116,8 @@ fun DocumentsScreen(session: ServerSession, nav: DocumentsNav) {
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     var confirmDelete by remember { mutableStateOf<Document?>(null) }
     var saveAsOpen by remember { mutableStateOf(false) }
+    var confirmLogout by remember { mutableStateOf(false) }
+    val keptOnly by vm.keptOnly.collectAsStateWithLifecycle()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp && nav.detailPane != null
@@ -120,29 +128,34 @@ fun DocumentsScreen(session: ServerSession, nav: DocumentsNav) {
                 modifier = if (wide) Modifier.width(420.dp) else Modifier.fillMaxSize(),
                 topBar = {
                     TopAppBar(
-                        title = { ViewTitle(vm, lookup, filter.savedView) },
+                        title = { ViewTitle(vm, lookup, filter.savedView, keptOnly) },
                         actions = {
                             nav.toolbarActions(session)
-                            ServerMenu(session, nav)
+                            ServerMenu(session, nav) { confirmLogout = true }
                         },
                     )
                 },
             ) { pad ->
                 Column(Modifier.padding(pad).fillMaxSize()) {
-                    SearchBar(search, filter.searchMode, load.refreshing, vm::setSearch) { m -> vm.updateFilter { it.copy(searchMode = m) } }
-                    val openChip by vm.openChip.collectAsStateWithLifecycle()
-                    FilterBar(filter, lookup, session.client.features, prefs.filterChips, vm::setFilter, vm::resetFilter, openChip) { vm.openChip.value = it }
-                    if (vm.isViewModified(filter, lookup)) ModifiedViewBanner(
+                    if (!keptOnly) {
+                        SearchBar(search, filter.searchMode, load.refreshing, vm::setSearch) { m -> vm.updateFilter { it.copy(searchMode = m) } }
+                        val openChip by vm.openChip.collectAsStateWithLifecycle()
+                        FilterBar(filter, lookup, session.client.features, prefs.filterChips, vm::setFilter, vm::resetFilter, openChip) { vm.openChip.value = it }
+                    }
+                    if (!keptOnly && vm.isViewModified(filter, lookup)) ModifiedViewBanner(
                         canSave = vm.activeView?.let { vm.canChangeView(it, lookup) } == true,
                         onSave = vm::saveView, onSaveAs = { saveAsOpen = true }, onDiscard = vm::discardViewChanges,
                     )
-                    if (conn.needsAuth) Banner("Anmeldung abgelaufen", "Neu anmelden") { nav.reauth(conn.id) }
-                    else if (!net.online) Banner("Offline – zeige zwischengespeicherte Daten", null) {}
+                    if (conn.needsAuth) Banner(stringResource(R.string.docs_login_expired), stringResource(R.string.docs_sign_in_again)) { nav.reauth(conn.id) }
+                    else if (!net.online) Banner(stringResource(R.string.docs_offline_cached), null) {}
                     else load.error?.let { e ->
-                        if (e is RequestError.Transport) Banner("Server nicht erreichbar: ${describe(e)}", "Erneut") { vm.refresh() }
+                        if (e is RequestError.Transport) Banner(stringResource(R.string.docs_server_unreachable, describe(e)), stringResource(R.string.action_retry)) { vm.refresh() }
                     }
                     PullToRefreshBox(isRefreshing = load.refreshing && snap?.items?.isNotEmpty() == true, onRefresh = { vm.refresh(force = true) }, modifier = Modifier.weight(1f)) {
-                        DocumentList(vm, session, lookup, selected, open, onDelete = { d -> if (prefs.confirmDelete) confirmDelete = d else vm.delete(d) })
+                        DocumentList(
+                            vm, session, lookup, selected, open, onDelete = { d -> if (prefs.confirmDelete) confirmDelete = d else vm.delete(d) },
+                            onSwitchServer = nav.openConnections, onLogout = { confirmLogout = true },
+                        )
                     }
                 }
             }
@@ -150,7 +163,7 @@ fun DocumentsScreen(session: ServerSession, nav: DocumentsNav) {
                 VerticalDivider()
                 Box(Modifier.weight(1f).fillMaxSize()) {
                     val id = selected
-                    if (id == null) Text("Kein Dokument ausgewählt", Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (id == null) Text(stringResource(R.string.docs_none_selected), Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else nav.detailPane!!(id) { selected = null }
                 }
             }
@@ -160,33 +173,39 @@ fun DocumentsScreen(session: ServerSession, nav: DocumentsNav) {
     confirmDelete?.let { d ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Dokument löschen?") },
-            text = { Text("„${d.title}“ wird in den Papierkorb verschoben.") },
-            confirmButton = { TextButton(onClick = { vm.delete(d); confirmDelete = null }) { Text("Löschen", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Abbrechen") } },
+            title = { Text(stringResource(R.string.docs_delete_title)) },
+            text = { Text(stringResource(R.string.docs_delete_text, d.title)) },
+            confirmButton = { TextButton(onClick = { vm.delete(d); confirmDelete = null }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
     if (saveAsOpen) SaveViewDialog(vm.activeView?.name ?: "", onDismiss = { saveAsOpen = false }) { name, sidebar, dashboard ->
         vm.saveAsView(name, sidebar, dashboard); saveAsOpen = false
     }
+    if (confirmLogout) LogoutDialog(session) { confirmLogout = false }
 }
 
 @Composable
-private fun ViewTitle(vm: DocumentListViewModel, lookup: Lookup, current: Int?) {
+private fun ViewTitle(vm: DocumentListViewModel, lookup: Lookup, current: Int?, keptOnly: Boolean) {
     var open by remember { mutableStateOf(false) }
     val visibleIds = lookup.ui?.sidebarViewIds
     val views = lookup.savedViews.filter { v -> visibleIds?.contains(v.id) ?: (v.showInSidebar ?: true) || v.id == current }
     val others = lookup.savedViews - views.toSet()
     Box {
         Row(Modifier.clickable { open = true }, verticalAlignment = Alignment.CenterVertically) {
-            Text(lookup.savedViews.firstOrNull { it.id == current }?.name ?: "Alle Dokumente", maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Icon(Icons.Default.ArrowDropDown, "Ansicht wählen")
+            val title = if (keptOnly) stringResource(R.string.docs_kept_offline) else lookup.savedViews.firstOrNull { it.id == current }?.name ?: stringResource(R.string.docs_all)
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Default.ArrowDropDown, stringResource(R.string.docs_choose_view))
         }
         DropdownMenu(open, { open = false }) {
-            DropdownMenuItem({ Text("Alle Dokumente") }, { vm.selectView(null); open = false }, trailingIcon = { if (current == null) Icon(Icons.Default.Check, null) })
+            DropdownMenuItem({ Text(stringResource(R.string.docs_all)) }, { vm.selectView(null); open = false }, trailingIcon = { if (current == null && !keptOnly) Icon(Icons.Default.Check, null) })
+            DropdownMenuItem(
+                { Text(stringResource(R.string.docs_kept_offline)) }, { vm.showKept(true); open = false },
+                leadingIcon = { Icon(Icons.Default.CloudDownload, null) }, trailingIcon = { if (keptOnly) Icon(Icons.Default.Check, null) },
+            )
             if (views.isNotEmpty()) HorizontalDivider()
             views.forEach { v ->
-                DropdownMenuItem({ Text(v.name) }, { vm.selectView(v); open = false }, trailingIcon = { if (current == v.id) Icon(Icons.Default.Check, null) })
+                DropdownMenuItem({ Text(v.name) }, { vm.selectView(v); open = false }, trailingIcon = { if (current == v.id && !keptOnly) Icon(Icons.Default.Check, null) })
             }
             if (others.isNotEmpty()) {
                 HorizontalDivider()
@@ -197,14 +216,12 @@ private fun ViewTitle(vm: DocumentListViewModel, lookup: Lookup, current: Int?) 
 }
 
 @Composable
-private fun ServerMenu(session: ServerSession, nav: DocumentsNav) {
+private fun ServerMenu(session: ServerSession, nav: DocumentsNav, onLogout: () -> Unit) {
     val c = LocalContext.current.container
     val connections by c.connections.connections.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
-    var confirmLogout by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, "Menü") }
+        IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_menu)) }
         DropdownMenu(open, { open = false }) {
             connections.orEmpty().forEach { conn ->
                 DropdownMenuItem(
@@ -214,18 +231,24 @@ private fun ServerMenu(session: ServerSession, nav: DocumentsNav) {
                     onClick = { c.connections.setActive(conn.id); open = false },
                 )
             }
-            DropdownMenuItem({ Text("Server hinzufügen") }, { open = false; nav.addServer() })
+            DropdownMenuItem({ Text(stringResource(R.string.docs_add_server)) }, { open = false; nav.addServer() })
             HorizontalDivider()
-            DropdownMenuItem({ Text("Einstellungen") }, { open = false; nav.openSettings() }, leadingIcon = { Icon(Icons.Default.Settings, null) })
-            DropdownMenuItem({ Text("Abmelden") }, { open = false; confirmLogout = true })
+            DropdownMenuItem({ Text(stringResource(R.string.settings_title)) }, { open = false; nav.openSettings() }, leadingIcon = { Icon(Icons.Default.Settings, null) })
+            DropdownMenuItem({ Text(stringResource(R.string.docs_logout)) }, { open = false; onLogout() })
         }
     }
-    if (confirmLogout) AlertDialog(
-        onDismissRequest = { confirmLogout = false },
-        title = { Text("Von ${session.connection.displayName} abmelden?") },
-        text = { Text("Token, zwischengespeicherte Daten und Dateien dieses Servers werden gelöscht.") },
-        confirmButton = { TextButton(onClick = { confirmLogout = false; scope.launch { c.connections.remove(session.id); c.sessions.drop(session.id) } }) { Text("Abmelden") } },
-        dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Abbrechen") } },
+}
+
+@Composable
+private fun LogoutDialog(session: ServerSession, onDismiss: () -> Unit) {
+    val c = LocalContext.current.container
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.docs_logout_title, session.connection.displayName)) },
+        text = { Text(stringResource(R.string.docs_logout_text)) },
+        confirmButton = { TextButton(onClick = { onDismiss(); scope.launch { c.connections.remove(session.id); c.sessions.drop(session.id) } }) { Text(stringResource(R.string.docs_logout)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -235,18 +258,21 @@ private fun SearchBar(text: String, mode: SearchMode, loading: Boolean, onText: 
     TextField(
         value = text, onValueChange = onText, singleLine = true,
         placeholder = {
-            Text(when (mode) { SearchMode.TITLE -> "Titel durchsuchen"; SearchMode.TITLE_CONTENT -> "Titel & Inhalt durchsuchen"; SearchMode.CONTENT -> "Inhalt durchsuchen"; SearchMode.ADVANCED -> "Erweiterte Suche" })
+            Text(stringResource(when (mode) {
+                SearchMode.TITLE -> R.string.search_hint_title; SearchMode.TITLE_CONTENT -> R.string.search_hint_title_content
+                SearchMode.CONTENT -> R.string.search_hint_content; SearchMode.ADVANCED -> R.string.search_hint_advanced
+            }))
         },
         leadingIcon = { if (loading && text.isNotEmpty()) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Search, null) },
         trailingIcon = {
             Row {
-                if (text.isNotEmpty()) IconButton(onClick = { onText("") }) { Icon(Icons.Default.Clear, "Leeren") }
+                if (text.isNotEmpty()) IconButton(onClick = { onText("") }) { Icon(Icons.Default.Clear, stringResource(R.string.action_clear)) }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.Tune, "Suchmodus") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.Tune, stringResource(R.string.search_mode)) }
                     DropdownMenu(menu, { menu = false }) {
-                        val modes = listOf(SearchMode.TITLE to "Titel", SearchMode.TITLE_CONTENT to "Titel & Inhalt", SearchMode.ADVANCED to "Erweitert (Volltext-Syntax)") +
-                            (if (mode == SearchMode.CONTENT) listOf(SearchMode.CONTENT to "Nur Inhalt") else emptyList())
-                        modes.forEach { (m, l) -> DropdownMenuItem({ Text(l) }, { onMode(m); menu = false }, trailingIcon = { if (m == mode) Icon(Icons.Default.Check, null) }) }
+                        val modes = listOf(SearchMode.TITLE to R.string.search_mode_title, SearchMode.TITLE_CONTENT to R.string.search_mode_title_content, SearchMode.ADVANCED to R.string.search_mode_advanced_syntax) +
+                            (if (mode == SearchMode.CONTENT) listOf(SearchMode.CONTENT to R.string.search_mode_content) else emptyList())
+                        modes.forEach { (m, l) -> DropdownMenuItem({ Text(stringResource(l)) }, { onMode(m); menu = false }, trailingIcon = { if (m == mode) Icon(Icons.Default.Check, null) }) }
                     }
                 }
             }
@@ -275,10 +301,10 @@ private fun ModifiedViewBanner(canSave: Boolean, onSave: () -> Unit, onSaveAs: (
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.tertiaryContainer).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Ansicht geändert", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = onDiscard) { Text("Verwerfen") }
-        if (canSave) TextButton(onClick = onSave) { Text("Speichern") }
-        TextButton(onClick = onSaveAs) { Text("Neu …") }
+        Text(stringResource(R.string.view_modified), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = onDiscard) { Text(stringResource(R.string.action_discard)) }
+        if (canSave) TextButton(onClick = onSave) { Text(stringResource(R.string.action_save)) }
+        TextButton(onClick = onSaveAs) { Text(stringResource(R.string.view_save_new)) }
     }
 }
 
@@ -289,16 +315,16 @@ private fun SaveViewDialog(initial: String, onDismiss: () -> Unit, onSave: (Stri
     var dashboard by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Als neue Ansicht speichern") },
+        title = { Text(stringResource(R.string.view_save_as_title)) },
         text = {
             Column {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(sidebar, { sidebar = it }); Text("In Seitenleiste zeigen") }
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(dashboard, { dashboard = it }); Text("Auf Dashboard zeigen") }
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.field_name)) }, singleLine = true)
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(sidebar, { sidebar = it }); Text(stringResource(R.string.view_show_in_sidebar)) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(dashboard, { dashboard = it }); Text(stringResource(R.string.view_show_on_dashboard)) }
             }
         },
-        confirmButton = { Button(onClick = { onSave(name.trim(), sidebar, dashboard) }, enabled = name.isNotBlank()) { Text("Speichern") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        confirmButton = { Button(onClick = { onSave(name.trim(), sidebar, dashboard) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.action_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -306,9 +332,10 @@ private fun SaveViewDialog(initial: String, onDismiss: () -> Unit, onSave: (Stri
 @Composable
 private fun DocumentList(
     vm: DocumentListViewModel, session: ServerSession, lookup: Lookup, selected: Int?,
-    open: (Int) -> Unit, onDelete: (Document) -> Unit,
+    open: (Int) -> Unit, onDelete: (Document) -> Unit, onSwitchServer: () -> Unit, onLogout: () -> Unit,
 ) {
     val snap by vm.snapshot.collectAsStateWithLifecycle()
+    val keptOnly by vm.keptOnly.collectAsStateWithLifecycle()
     val load by vm.load.collectAsStateWithLifecycle()
     val state = rememberLazyListState()
     val s = snap
@@ -324,15 +351,16 @@ private fun DocumentList(
     LaunchedEffect(nearEnd, firstVisibleHole, rows.size) { if ((nearEnd || firstVisibleHole) && total != null && s.items.size <= total) vm.loadMore() }
 
     when {
-        s == null || (items.isEmpty() && total == null && load.refreshing) -> Box(Modifier.fillMaxSize()) { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
+        s == null || (items.isEmpty() && total == null && load.refreshing) -> LoadingState(onSwitchServer, onLogout)
         items.isEmpty() && load.error != null -> Empty(
-            if (load.error is RequestError.Forbidden) "Keine Berechtigung, Dokumente anzuzeigen" else "Liste konnte nicht geladen werden\n${describe(load.error!!)}",
-            "Erneut versuchen",
+            if (load.error is RequestError.Forbidden) stringResource(R.string.docs_no_permission) else stringResource(R.string.docs_load_failed, describe(load.error!!)),
+            stringResource(R.string.action_try_again), helpUrl(load.error!!),
         ) { vm.refresh() }
-        items.isEmpty() && total == 0 -> Empty("Keine Dokumente", null) {}
+        items.isEmpty() && keptOnly -> Empty(stringResource(R.string.docs_kept_empty), null) {}
+        items.isEmpty() && total == 0 -> Empty(stringResource(R.string.docs_empty), null) {}
         else -> LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 80.dp)) {
             if (load.error != null && items.isNotEmpty()) item {
-                Text("Teilweise geladen – ${describe(load.error!!)}", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.docs_partially_loaded, describe(load.error!!)), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             itemsIndexed(rows, key = { i, d -> d?.id ?: "p$i" }) { _, d ->
                 if (d == null) PlaceholderCell() else SwipeCell(d, vm, session, lookup, d.id == selected, open, onDelete)
@@ -344,12 +372,37 @@ private fun DocumentList(
 }
 
 @Composable
-private fun Empty(text: String, action: String?, onAction: () -> Unit) {
+private fun Empty(text: String, action: String?, helpUrl: String? = null, onAction: () -> Unit) {
+    val ctx = LocalContext.current
     Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         action?.let { TextButton(onClick = onAction) { Text(it) } }
+        helpUrl?.let { url ->
+            TextButton(onClick = { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }) {
+                Text(stringResource(R.string.action_help))
+            }
+        }
     }
 }
+
+/** Start-up loading; offers switching server / signing out if the server does not answer (spec 01 §1.4). */
+@Composable
+private fun LoadingState(onSwitchServer: () -> Unit, onLogout: () -> Unit) {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(LOADING_TIMEOUT_MS); slow = true }
+    Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        CircularProgressIndicator()
+        if (slow) {
+            Text(stringResource(R.string.docs_loading_slow), Modifier.padding(top = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onSwitchServer) { Text(stringResource(R.string.docs_switch_server)) }
+                TextButton(onClick = onLogout) { Text(stringResource(R.string.docs_logout)) }
+            }
+        }
+    }
+}
+
+private const val LOADING_TIMEOUT_MS = 8_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -362,6 +415,9 @@ private fun SwipeCell(
     val canChange = lookup.can(PermissionOp.CHANGE, PermissionResource.DOCUMENT) && (me == null || ObjectPermissions.canChange(me, d.owner, d.permissions, d.userCanChange))
     val canDelete = lookup.can(PermissionOp.DELETE, PermissionResource.DOCUMENT) && (me == null || ObjectPermissions.canDelete(me, d.owner))
     var menu by remember { mutableStateOf(false) }
+    val kept by vm.keptIds.collectAsStateWithLifecycle()
+    val files by vm.fileDocIds.collectAsStateWithLifecycle()
+    val isKept = d.id in kept
     val state = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
         when (v) {
             SwipeToDismissBoxValue.StartToEnd -> { vm.removeInboxTags(d); false }
@@ -379,18 +435,24 @@ private fun SwipeCell(
                 Modifier.fillMaxSize().background(if (toStart) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 24.dp),
                 contentAlignment = if (toStart) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
-                if (toStart) Icon(Icons.Default.Delete, "Löschen") else Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Inbox, null); Text("Inbox-Tags entfernen", Modifier.padding(start = 8.dp))
+                if (toStart) Icon(Icons.Default.Delete, stringResource(R.string.action_delete)) else Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Inbox, null); Text(stringResource(R.string.docs_remove_inbox), Modifier.padding(start = 8.dp))
                 }
             }
         },
     ) {
         Box {
-            DocumentCell(d, lookup, session, isSelected, onClick = { open(d.id) }, onLongClick = { menu = true })
+            DocumentCell(d, lookup, session, isSelected, onClick = { open(d.id) }, onLongClick = { menu = true },
+                offline = when { isKept -> OfflineBadge.KEPT; d.id in files -> OfflineBadge.CACHED; else -> null })
             DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text("Öffnen / Bearbeiten") }, { menu = false; open(d.id) }, leadingIcon = { Icon(Icons.Default.Edit, null) })
-                if (hasInbox && canChange) DropdownMenuItem({ Text("Inbox-Tags entfernen") }, { menu = false; vm.removeInboxTags(d) }, leadingIcon = { Icon(Icons.Default.Inbox, null) })
-                if (canDelete) DropdownMenuItem({ Text("Löschen", color = MaterialTheme.colorScheme.error) }, { menu = false; onDelete(d) }, leadingIcon = { Icon(Icons.Default.Delete, null) })
+                DropdownMenuItem({ Text(stringResource(R.string.docs_open_edit)) }, { menu = false; open(d.id) }, leadingIcon = { Icon(Icons.Default.Edit, null) })
+                if (hasInbox && canChange) DropdownMenuItem({ Text(stringResource(R.string.docs_remove_inbox)) }, { menu = false; vm.removeInboxTags(d) }, leadingIcon = { Icon(Icons.Default.Inbox, null) })
+                DropdownMenuItem(
+                    { Text(stringResource(if (isKept) R.string.docs_unkeep_offline else R.string.docs_keep_offline)) },
+                    { menu = false; vm.toggleKeep(d) },
+                    leadingIcon = { Icon(if (isKept) Icons.Default.CloudDone else Icons.Default.CloudDownload, null) },
+                )
+                if (canDelete) DropdownMenuItem({ Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }, { menu = false; onDelete(d) }, leadingIcon = { Icon(Icons.Default.Delete, null) })
             }
         }
     }

@@ -1,5 +1,8 @@
 package dev.danzel.paperdroid.ui.detail
 
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,22 +54,22 @@ fun NotesSheet(vm: DocumentDetailViewModel, canAdd: Boolean, onDismiss: () -> Un
     val notes by vm.notes.collectAsStateWithLifecycle()
     val lookup by vm.lookup.collectAsStateWithLifecycle()
     var text by remember { mutableStateOf("") }
-    EditSheet("Notizen", onDismiss, null) {
+    EditSheet(stringResource(R.string.field_notes), onDismiss, null) {
         LazyColumn(Modifier.heightIn(max = 420.dp)) {
             val list = notes
-            if (list == null) item { Text("Lädt …", Modifier.padding(16.dp)) }
-            else if (list.isEmpty()) item { Text("Keine Notizen", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (list == null) item { Text(stringResource(R.string.common_loading), Modifier.padding(16.dp)) }
+            else if (list.isEmpty()) item { Text(stringResource(R.string.detail_no_notes), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else items(list.sortedByDescending { it.created }, key = { it.id }) { n ->
                 ListItem(
                     headlineContent = { Text(n.note) },
                     supportingContent = { Text(listOfNotNull(n.username ?: lookup.userName(n.userId), n.created?.display()).joinToString(" · ")) },
-                    trailingContent = { if (canAdd) IconButton(onClick = { vm.deleteNote(n.id) }) { Icon(Icons.Default.Delete, "Löschen") } },
+                    trailingContent = { if (canAdd) IconButton(onClick = { vm.deleteNote(n.id) }) { Icon(Icons.Default.Delete, stringResource(R.string.action_delete)) } },
                 )
             }
         }
         if (canAdd) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(text, { text = it }, placeholder = { Text("Neue Notiz") }, modifier = Modifier.weight(1f))
-            IconButton(enabled = text.isNotBlank(), onClick = { vm.addNote(text.trim()); text = "" }) { Icon(Icons.AutoMirrored.Filled.Send, "Hinzufügen") }
+            OutlinedTextField(text, { text = it }, placeholder = { Text(stringResource(R.string.detail_new_note)) }, modifier = Modifier.weight(1f))
+            IconButton(enabled = text.isNotBlank(), onClick = { vm.addNote(text.trim()); text = "" }) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.action_add)) }
         }
     }
 }
@@ -75,32 +78,32 @@ fun NotesSheet(vm: DocumentDetailViewModel, canAdd: Boolean, onDismiss: () -> Un
 fun MetadataSheet(vm: DocumentDetailViewModel, doc: Document, onDismiss: () -> Unit) {
     val meta by vm.metadata.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadMetadata() }
-    EditSheet("Metadaten", onDismiss, null) {
+    EditSheet(stringResource(R.string.detail_metadata), onDismiss, null) {
         LazyColumn(Modifier.heightIn(max = 600.dp)) {
-            fun row(k: String, v: String?) = item { ListItem(headlineContent = { Text(v ?: "–") }, overlineContent = { Text(k) }) }
-            row("ID", "${doc.id}")
-            row("Hinzugefügt", doc.added?.display())
-            row("Geändert", doc.modified?.display())
-            row("Seiten", doc.pageCount?.toString())
+            fun row(k: Int, v: String?) = item { ListItem(headlineContent = { Text(v ?: "–") }, overlineContent = { Text(stringResource(k)) }) }
+            item { ListItem(headlineContent = { Text("${doc.id}") }, overlineContent = { Text("ID") }) }
+            row(R.string.field_added, doc.added?.display())
+            row(R.string.field_modified, doc.modified?.display())
+            row(R.string.field_pages, doc.pageCount?.toString())
             val m = meta
-            if (m == null) item { Text("Lädt …", Modifier.padding(16.dp)) } else {
-                row("Original-Dateiname", m.originalFilename ?: doc.originalFileName)
-                row("Original-Größe", bytes(m.originalSize))
-                row("MIME-Typ", m.originalMimeType ?: doc.mimeType)
-                row("Original-Prüfsumme", m.originalChecksum)
+            if (m == null) item { Text(stringResource(R.string.common_loading), Modifier.padding(16.dp)) } else {
+                row(R.string.meta_original_filename, m.originalFilename ?: doc.originalFileName)
+                row(R.string.meta_original_size, bytes(m.originalSize))
+                row(R.string.meta_mime, m.originalMimeType ?: doc.mimeType)
+                row(R.string.meta_original_checksum, m.originalChecksum)
                 if (m.hasArchiveVersion) {
-                    row("Archiv-Dateiname", m.archiveMediaFilename ?: doc.archivedFileName)
-                    row("Archiv-Größe", bytes(m.archiveSize))
-                    row("Archiv-Prüfsumme", m.archiveChecksum)
+                    row(R.string.meta_archive_filename, m.archiveMediaFilename ?: doc.archivedFileName)
+                    row(R.string.meta_archive_size, bytes(m.archiveSize))
+                    row(R.string.meta_archive_checksum, m.archiveChecksum)
                 }
-                row("Sprache", m.lang)
-                fun entries(title: String, list: List<MetadataEntry>?) {
+                row(R.string.meta_language, m.lang)
+                fun entries(title: Int, list: List<MetadataEntry>?) {
                     if (list.isNullOrEmpty()) return
-                    item { Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(16.dp)) }
+                    item { Text(stringResource(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(16.dp)) }
                     items(list) { e -> ListItem(headlineContent = { Text(e.value) }, overlineContent = { Text("${e.prefix}:${e.key}") }) }
                 }
-                entries("Original-Metadaten", m.originalMetadata)
-                entries("Archiv-Metadaten", m.archiveMetadata)
+                entries(R.string.meta_original, m.originalMetadata)
+                entries(R.string.meta_archive, m.archiveMetadata)
             }
         }
     }
@@ -113,23 +116,23 @@ fun ShareLinksSheet(vm: DocumentDetailViewModel, doc: Document, onDismiss: () ->
     LaunchedEffect(Unit) { vm.loadShareLinks() }
     var days by remember { mutableStateOf<Int?>(7) }
     var archive by remember { mutableStateOf(doc.hasArchive) }
-    EditSheet("Share-Links", onDismiss, null) {
+    EditSheet(stringResource(R.string.detail_share_links), onDismiss, null) {
         LazyColumn(Modifier.heightIn(max = 360.dp)) {
             val l = links
-            if (l == null) item { Text("Lädt …", Modifier.padding(16.dp)) }
-            else if (l.isEmpty()) item { Text("Keine Share-Links", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (l == null) item { Text(stringResource(R.string.common_loading), Modifier.padding(16.dp)) }
+            else if (l.isEmpty()) item { Text(stringResource(R.string.detail_no_share_links), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else items(l, key = { it.id }) { link ->
                 val url = vm.session.api.shareLinkUrl(link.slug).toString()
                 ListItem(
                     headlineContent = { Text(url, maxLines = 1) },
                     supportingContent = {
-                        Text((if (link.fileVersion == "original") "Original" else "Archiv") + " · " +
-                            (link.expiration?.let { "läuft ab ${it.displayDate()}" + if (it < Instant.now()) " (abgelaufen)" else "" } ?: "läuft nie ab"))
+                        Text((if (link.fileVersion == "original") stringResource(R.string.share_original) else stringResource(R.string.share_archive)) + " · " +
+                            (link.expiration?.let { stringResource(if (it < Instant.now()) R.string.share_expired else R.string.share_expires, it.displayDate()) } ?: stringResource(R.string.share_never_expires)))
                     },
                     trailingContent = {
                         Row {
-                            IconButton(onClick = { Sharing.copy(ctx, "Share-Link", url); vm.toast("Link kopiert") }) { Icon(Icons.Default.ContentCopy, "Kopieren") }
-                            IconButton(onClick = { vm.deleteShareLink(link.id) }) { Icon(Icons.Default.Delete, "Löschen") }
+                            IconButton(onClick = { Sharing.copy(ctx, "Share link", url); vm.toast(str(R.string.share_link_copied)) }) { Icon(Icons.Default.ContentCopy, stringResource(R.string.action_copy)) }
+                            IconButton(onClick = { vm.deleteShareLink(link.id) }) { Icon(Icons.Default.Delete, stringResource(R.string.action_delete)) }
                         }
                     },
                     modifier = Modifier.clickable { Sharing.shareText(ctx, url) },
@@ -138,29 +141,29 @@ fun ShareLinksSheet(vm: DocumentDetailViewModel, doc: Document, onDismiss: () ->
         }
         HorizontalDivider()
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Neuer Link", style = MaterialTheme.typography.titleSmall)
-            val opts = listOf(null to "Nie", 1 to "1 Tag", 7 to "7 Tage", 30 to "30 Tage")
+            Text(stringResource(R.string.share_new_link), style = MaterialTheme.typography.titleSmall)
+            val opts = listOf(null to stringResource(R.string.share_never)) + listOf(1, 7, 30).map { it to androidx.compose.ui.res.pluralStringResource(R.plurals.share_days, it, it) }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 opts.forEachIndexed { i, (d, l) -> SegmentedButton(days == d, { days = d }, SegmentedButtonDefaults.itemShape(i, opts.size)) { Text(l) } }
             }
             if (doc.hasArchive) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(archive, { archive = true }, { Text("Archiv") })
-                FilterChip(!archive, { archive = false }, { Text("Original") })
+                FilterChip(archive, { archive = true }, { Text(stringResource(R.string.share_archive)) })
+                FilterChip(!archive, { archive = false }, { Text(stringResource(R.string.share_original)) })
             }
-            Button(onClick = { vm.createShareLink(days?.let { Instant.now() + Duration.ofDays(it.toLong()) }, archive) }) { Text("Link erstellen") }
+            Button(onClick = { vm.createShareLink(days?.let { Instant.now() + Duration.ofDays(it.toLong()) }, archive) }) { Text(stringResource(R.string.share_create_link)) }
         }
     }
 }
 
 @Composable
 fun DuplicatesSheet(doc: Document, onOpen: (Int) -> Unit, onDismiss: () -> Unit) {
-    EditSheet("Duplikate", onDismiss, null) {
+    EditSheet(stringResource(R.string.filter_duplicates), onDismiss, null) {
         val list = doc.duplicateDocuments.orEmpty()
-        if (list.isEmpty()) Text("Keine Duplikate", Modifier.padding(16.dp))
+        if (list.isEmpty()) Text(stringResource(R.string.detail_no_duplicates), Modifier.padding(16.dp))
         list.forEach { d ->
             ListItem(
                 headlineContent = { Text(d.title.ifBlank { "#${d.id}" }) },
-                supportingContent = { if (d.deletedAt != null) Text("im Papierkorb") },
+                supportingContent = { if (d.deletedAt != null) Text(stringResource(R.string.detail_in_trash)) },
                 modifier = Modifier.clickable(enabled = d.deletedAt == null) { onDismiss(); onOpen(d.id) },
             )
         }

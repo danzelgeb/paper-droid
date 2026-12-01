@@ -29,6 +29,8 @@ import androidx.compose.ui.platform.LocalContext
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
 import dev.danzel.paperdroid.container
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -72,7 +74,7 @@ fun rememberUploadLaunchers(): UploadLaunchers {
                 val act = ctx.findActivity() ?: return@UploadLaunchers
                 GmsDocumentScanning.getClient(opts).getStartScanIntent(act)
                     .addOnSuccessListener { scanner.launch(IntentSenderRequest.Builder(it).build()) }
-                    .addOnFailureListener { c.messages.show("Dokumentenscanner nicht verfügbar: ${it.message}") }
+                    .addOnFailureListener { c.messages.show(dev.danzel.paperdroid.str(R.string.add_scanner_unavailable, it.message ?: "")) }
             },
             files = { files.launch(arrayOf("*/*")) },
             photos = { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
@@ -87,12 +89,12 @@ fun AddMenu(canAdd: Boolean, onNetworkScanner: (() -> Unit)?, scanRequested: Boo
     LaunchedEffect(scanRequested) { if (scanRequested) { onScanConsumed(); launchers.scan() } }
     if (!canAdd) return
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Default.Add, "Dokument hinzufügen") }
+        IconButton(onClick = { open = true }) { Icon(Icons.Default.Add, stringResource(R.string.add_document)) }
         DropdownMenu(open, { open = false }) {
-            DropdownMenuItem({ Text("Dokument scannen") }, { open = false; launchers.scan() }, leadingIcon = { Icon(Icons.Default.DocumentScanner, null) })
-            onNetworkScanner?.let { DropdownMenuItem({ Text("Netzwerkscanner") }, { open = false; it() }, leadingIcon = { Icon(Icons.Default.Print, null) }) }
-            DropdownMenuItem({ Text("Datei importieren") }, { open = false; launchers.files() }, leadingIcon = { Icon(Icons.Default.FileOpen, null) })
-            DropdownMenuItem({ Text("Fotos importieren") }, { open = false; launchers.photos() }, leadingIcon = { Icon(Icons.Default.Photo, null) })
+            DropdownMenuItem({ Text(stringResource(R.string.add_scan)) }, { open = false; launchers.scan() }, leadingIcon = { Icon(Icons.Default.DocumentScanner, null) })
+            onNetworkScanner?.let { DropdownMenuItem({ Text(stringResource(R.string.scanner_title)) }, { open = false; it() }, leadingIcon = { Icon(Icons.Default.Print, null) }) }
+            DropdownMenuItem({ Text(stringResource(R.string.add_import_file)) }, { open = false; launchers.files() }, leadingIcon = { Icon(Icons.Default.FileOpen, null) })
+            DropdownMenuItem({ Text(stringResource(R.string.add_import_photos)) }, { open = false; launchers.photos() }, leadingIcon = { Icon(Icons.Default.Photo, null) })
         }
     }
 }

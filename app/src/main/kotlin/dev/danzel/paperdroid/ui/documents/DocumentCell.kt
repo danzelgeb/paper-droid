@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Numbers
@@ -43,6 +45,9 @@ import dev.danzel.paperdroid.ui.common.TagChip
 import dev.danzel.paperdroid.ui.common.Thumbnails
 import dev.danzel.paperdroid.ui.common.display
 
+/** Offline status icon of a list row (spec 01 §3.1). */
+enum class OfflineBadge { KEPT, CACHED }
+
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun DocumentCell(
@@ -52,6 +57,7 @@ fun DocumentCell(
     selected: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    offline: OfflineBadge? = null,
 ) {
     val ctx = LocalContext.current
     Row(
@@ -70,8 +76,15 @@ fun DocumentCell(
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(doc.title.ifBlank { "(ohne Titel)" }, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(doc.title.ifBlank { androidx.compose.ui.res.stringResource(dev.danzel.paperdroid.R.string.doc_untitled) }, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                offline?.let {
+                    Icon(
+                        if (it == OfflineBadge.KEPT) Icons.Default.CloudDone else Icons.Default.OfflinePin,
+                        androidx.compose.ui.res.stringResource(if (it == OfflineBadge.KEPT) dev.danzel.paperdroid.R.string.docs_kept_offline else dev.danzel.paperdroid.R.string.doc_available_offline),
+                        Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 doc.created?.let { Text(it.display(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 doc.asn?.let { Meta(Icons.Default.Numbers, "$it") }
                 if (doc.notesCount > 0) Meta(Icons.AutoMirrored.Filled.Notes, "${doc.notesCount}")

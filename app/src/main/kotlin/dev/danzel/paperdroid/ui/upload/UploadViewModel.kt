@@ -1,5 +1,7 @@
 package dev.danzel.paperdroid.ui.upload
 
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -96,7 +98,7 @@ class UploadViewModel(private val c: AppContainer, val session: ServerSession, v
                 success = false
                 next(f)
             } catch (e: Exception) {
-                error = if (e is PaperlessApi.UploadTooLarge) "Datei zu groß für den Server (HTTP 413)" else describe(e)
+                error = if (e is PaperlessApi.UploadTooLarge) str(R.string.upload_too_large_413) else describe(e)
             } finally {
                 busy = false
             }

@@ -1,5 +1,8 @@
 package dev.danzel.paperdroid.ui.documents
 
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
@@ -41,9 +44,9 @@ import dev.danzel.paperdroid.ui.filter.label
 
 private fun itemLabel(base: String, f: FilterItem, names: (Int) -> String?): Pair<String, Boolean> = when (f) {
     FilterItem.Any -> base to false
-    FilterItem.NotAssigned -> "$base: keiner" to true
+    FilterItem.NotAssigned -> str(R.string.filter_item_none, base) to true
     is FilterItem.AnyOf -> (if (f.ids.size == 1) names(f.ids[0]) ?: base else "$base (${f.ids.size})") to true
-    is FilterItem.NoneOf -> "$base: nicht ${if (f.ids.size == 1) names(f.ids[0]) ?: "" else "(${f.ids.size})"}" to true
+    is FilterItem.NoneOf -> str(R.string.filter_item_not, base, if (f.ids.size == 1) names(f.ids[0]) ?: "" else "(${f.ids.size})") to true
 }
 
 /** Horizontal filter chips (spec 01 §3.4); order/visibility from settings. */
@@ -64,31 +67,31 @@ fun FilterBar(
     }
     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (filter.isFiltering) item {
-            InputChip(selected = true, onClick = onReset, label = { Text("${filter.activeCount}") }, trailingIcon = { Icon(Icons.Default.Clear, "Filter zurücksetzen") })
+            InputChip(selected = true, onClick = onReset, label = { Text("${filter.activeCount}") }, trailingIcon = { Icon(Icons.Default.Clear, stringResource(R.string.filter_reset)) })
         }
         items(visible) { c ->
             val (label, active) = when (c) {
                 Chip.TAGS -> when (val t = filter.tags) {
-                    TagFilter.Any -> "Tags" to false
-                    TagFilter.NotAssigned -> "Keine Tags" to true
-                    is TagFilter.AnyOf -> (if (t.ids.size == 1) lookup.tagMap[t.ids[0]]?.name ?: "Tags" else "Tags (${t.ids.size})") to true
-                    is TagFilter.AllOf -> "Tags (${t.include.size + t.exclude.size})" to true
+                    TagFilter.Any -> stringResource(R.string.kind_tags) to false
+                    TagFilter.NotAssigned -> stringResource(R.string.filter_no_tags) to true
+                    is TagFilter.AnyOf -> (if (t.ids.size == 1) lookup.tagMap[t.ids[0]]?.name ?: stringResource(R.string.kind_tags) else stringResource(R.string.filter_tags_n, t.ids.size)) to true
+                    is TagFilter.AllOf -> stringResource(R.string.filter_tags_n, t.include.size + t.exclude.size) to true
                 }
-                Chip.CORRESPONDENT -> itemLabel("Korrespondent", filter.correspondent) { lookup.correspondentMap[it]?.name }
-                Chip.DOCUMENT_TYPE -> itemLabel("Dokumenttyp", filter.documentType) { lookup.documentTypeMap[it]?.name }
-                Chip.STORAGE_PATH -> itemLabel("Speicherpfad", filter.storagePath) { lookup.storagePathMap[it]?.name }
-                Chip.OWNER -> itemLabel("Eigentümer", filter.owner) { lookup.userMap[it]?.username }
+                Chip.CORRESPONDENT -> itemLabel(stringResource(R.string.field_correspondent), filter.correspondent) { lookup.correspondentMap[it]?.name }
+                Chip.DOCUMENT_TYPE -> itemLabel(stringResource(R.string.field_document_type), filter.documentType) { lookup.documentTypeMap[it]?.name }
+                Chip.STORAGE_PATH -> itemLabel(stringResource(R.string.field_storage_path), filter.storagePath) { lookup.storagePathMap[it]?.name }
+                Chip.OWNER -> itemLabel(stringResource(R.string.field_owner), filter.owner) { lookup.userMap[it]?.username }
                 Chip.ASN -> when (val a = filter.asn) {
-                    AsnFilter.Any -> "ASN" to false; AsnFilter.IsNull -> "Ohne ASN" to true; AsnFilter.IsNotNull -> "Mit ASN" to true
+                    AsnFilter.Any -> "ASN" to false; AsnFilter.IsNull -> stringResource(R.string.filter_asn_null) to true; AsnFilter.IsNotNull -> stringResource(R.string.filter_asn_not_null) to true
                     is AsnFilter.EqualTo -> "ASN = ${a.n}" to true; is AsnFilter.GreaterThan -> "ASN > ${a.n}" to true; is AsnFilter.LessThan -> "ASN < ${a.n}" to true
                 }
                 Chip.DATE -> {
                     val parts = listOfNotNull(filter.created.label(), filter.added.label()?.let { "+ $it" }, filter.modified.label()?.let { "Δ $it" })
-                    (parts.firstOrNull()?.let { if (parts.size > 1) "$it …" else it } ?: "Datum") to parts.isNotEmpty()
+                    (parts.firstOrNull()?.let { if (parts.size > 1) "$it …" else it } ?: stringResource(R.string.field_date)) to parts.isNotEmpty()
                 }
-                Chip.CUSTOM_FIELDS -> "Custom Fields" to (filter.customField != null)
+                Chip.CUSTOM_FIELDS -> stringResource(R.string.kind_custom_fields) to (filter.customField != null)
                 Chip.DUPLICATES -> when (filter.duplicates) {
-                    DuplicatesFilter.ANY -> "Duplikate" to false; DuplicatesFilter.WITH -> "Mit Duplikaten" to true; DuplicatesFilter.WITHOUT -> "Ohne Duplikate" to true
+                    DuplicatesFilter.ANY -> stringResource(R.string.filter_duplicates) to false; DuplicatesFilter.WITH -> stringResource(R.string.filter_with_duplicates) to true; DuplicatesFilter.WITHOUT -> stringResource(R.string.filter_without_duplicates) to true
                 }
                 Chip.SORT -> filter.sorting.field.label(lookup.customFieldMap) to false
             }
@@ -102,10 +105,10 @@ fun FilterBar(
         ModalBottomSheet(onDismissRequest = { setOpen(null) }) {
             when (c) {
                 Chip.TAGS -> TagFilterSheet(lookup.tags, filter.tags) { onChange(filter.copy(tags = it)) }
-                Chip.CORRESPONDENT -> ItemFilterSheet("Korrespondent", lookup.correspondents.map { it.id to it.name }, filter.correspondent) { onChange(filter.copy(correspondent = it)) }
-                Chip.DOCUMENT_TYPE -> ItemFilterSheet("Dokumenttyp", lookup.documentTypes.map { it.id to it.name }, filter.documentType) { onChange(filter.copy(documentType = it)) }
-                Chip.STORAGE_PATH -> ItemFilterSheet("Speicherpfad", lookup.storagePaths.map { it.id to it.name }, filter.storagePath) { onChange(filter.copy(storagePath = it)) }
-                Chip.OWNER -> ItemFilterSheet("Eigentümer", lookup.users.map { it.id to it.username }, filter.owner) { onChange(filter.copy(owner = it)) }
+                Chip.CORRESPONDENT -> ItemFilterSheet(stringResource(R.string.field_correspondent), lookup.correspondents.map { it.id to it.name }, filter.correspondent) { onChange(filter.copy(correspondent = it)) }
+                Chip.DOCUMENT_TYPE -> ItemFilterSheet(stringResource(R.string.field_document_type), lookup.documentTypes.map { it.id to it.name }, filter.documentType) { onChange(filter.copy(documentType = it)) }
+                Chip.STORAGE_PATH -> ItemFilterSheet(stringResource(R.string.field_storage_path), lookup.storagePaths.map { it.id to it.name }, filter.storagePath) { onChange(filter.copy(storagePath = it)) }
+                Chip.OWNER -> ItemFilterSheet(stringResource(R.string.field_owner), lookup.users.map { it.id to it.username }, filter.owner) { onChange(filter.copy(owner = it)) }
                 Chip.ASN -> AsnFilterSheet(filter.asn) { onChange(filter.copy(asn = it)) }
                 Chip.DATE -> DateFilterSheet(filter.created, filter.added, filter.modified, features) { cr, ad, mo ->
                     onChange(filter.copy(created = cr, added = ad, modified = mo))

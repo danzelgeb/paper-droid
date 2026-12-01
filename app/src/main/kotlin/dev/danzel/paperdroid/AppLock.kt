@@ -60,7 +60,7 @@ class AppLock(private val settings: AppSettings) {
         })
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Paper Droid entsperren")
+                .setTitle(str(R.string.lock_prompt_title))
                 .setAllowedAuthenticators(AUTHENTICATORS)
                 .build()
         )

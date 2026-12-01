@@ -43,7 +43,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.ui.res.stringResource
 import dev.danzel.paperdroid.BuildConfig
+import dev.danzel.paperdroid.R
 import dev.danzel.paperdroid.container
 import dev.danzel.paperdroid.model.SearchMode
 import dev.danzel.paperdroid.model.SortField
@@ -60,6 +67,8 @@ data class SettingsNav(
     val identities: () -> Unit,
     val filterBar: () -> Unit,
     val storage: () -> Unit,
+    val offlineSync: (String) -> Unit,
+    val logs: () -> Unit,
 )
 
 @Composable
@@ -88,61 +97,81 @@ fun <T> ChoiceRow(title: String, current: T, options: List<Pair<T, String>>, onP
     }
 }
 
+private fun openUrl(ctx: android.content.Context, url: String) =
+    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(nav: SettingsNav) {
-    val c = LocalContext.current.container
+    val ctx = LocalContext.current
+    val c = ctx.container
     val prefs by c.settings.prefs.collectAsStateWithLifecycle()
     val active by c.connections.active.collectAsStateWithLifecycle()
+    var releaseNotes by remember { mutableStateOf(false) }
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Einstellungen") }, navigationIcon = { IconButton(onClick = nav.back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } })
+        TopAppBar(title = { Text(stringResource(R.string.settings_title)) }, navigationIcon = { IconButton(onClick = nav.back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } })
     }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState())) {
-            SectionHeader("Server")
-            NavRow("Verbindungen", Icons.Default.Dns, active?.label, nav.connections)
-            NavRow("Berechtigungen", Icons.Default.AdminPanelSettings, "Rechte des aktuellen Benutzers", nav.permissions)
-            NavRow("Papierkorb", Icons.Default.Delete, null, nav.trash)
-
-            SectionHeader("Organisation")
-            NavRow("Tags", Icons.AutoMirrored.Filled.Label) { nav.elements(ElementKind.TAG) }
-            NavRow("Korrespondenten", Icons.Default.Person) { nav.elements(ElementKind.CORRESPONDENT) }
-            NavRow("Dokumenttypen", Icons.Default.Description) { nav.elements(ElementKind.DOCUMENT_TYPE) }
-            NavRow("Speicherpfade", Icons.Default.Folder) { nav.elements(ElementKind.STORAGE_PATH) }
-            NavRow("Gespeicherte Ansichten", Icons.Default.ViewList) { nav.elements(ElementKind.SAVED_VIEW) }
-            NavRow("Custom Fields", Icons.Default.TextFields) { nav.elements(ElementKind.CUSTOM_FIELD) }
-
-            SectionHeader("Präferenzen")
-            ChoiceRow("Standard-Sortierung", prefs.sortField, SortField.KNOWN.filter { it != SortField.SCORE }.map { it to it.label() }) { f -> c.settings.update { it.copy(sortField = f) } }
-            ChoiceRow("Sortierreihenfolge", prefs.sortDescending, listOf(true to "Absteigend", false to "Aufsteigend")) { d -> c.settings.update { it.copy(sortDescending = d) } }
-            ChoiceRow("Standard-Suchmodus", prefs.searchMode, listOf(SearchMode.TITLE to "Titel", SearchMode.TITLE_CONTENT to "Titel & Inhalt", SearchMode.ADVANCED to "Erweitert")) { m ->
-                c.settings.update { it.copy(searchMode = m) }
+            SectionHeader(stringResource(R.string.settings_server))
+            NavRow(stringResource(R.string.settings_connections), Icons.Default.Dns, active?.label, nav.connections)
+            active?.let { a ->
+                NavRow(stringResource(R.string.offline_title), Icons.Default.CloudSync,
+                    stringResource(if (a.offlineMode == dev.danzel.paperdroid.data.OfflineMode.LIBRARY) R.string.offline_mode_library else R.string.offline_mode_recent)) { nav.offlineSync(a.id) }
             }
-            SwitchRow("Löschen bestätigen", checked = prefs.confirmDelete) { v -> c.settings.update { it.copy(confirmDelete = v) } }
-            SwitchRow("Detail-Leiste ausblenden", "Metadatenleiste im Dokument standardmäßig eingeklappt", prefs.hideDetailBar) { v -> c.settings.update { it.copy(hideDetailBar = v) } }
-            val ctx = LocalContext.current
-            SwitchRow("App-Sperre", "Biometrie/Geräte-PIN beim Öffnen und nach Rückkehr", prefs.biometricLock) { v ->
+            NavRow(stringResource(R.string.settings_permissions), Icons.Default.AdminPanelSettings, stringResource(R.string.settings_permissions_sub), nav.permissions)
+            NavRow(stringResource(R.string.settings_trash), Icons.Default.Delete, null, nav.trash)
+
+            SectionHeader(stringResource(R.string.settings_organization))
+            NavRow(stringResource(R.string.kind_tags), Icons.AutoMirrored.Filled.Label) { nav.elements(ElementKind.TAG) }
+            NavRow(stringResource(R.string.kind_correspondents), Icons.Default.Person) { nav.elements(ElementKind.CORRESPONDENT) }
+            NavRow(stringResource(R.string.kind_document_types), Icons.Default.Description) { nav.elements(ElementKind.DOCUMENT_TYPE) }
+            NavRow(stringResource(R.string.kind_storage_paths), Icons.Default.Folder) { nav.elements(ElementKind.STORAGE_PATH) }
+            NavRow(stringResource(R.string.kind_saved_views), Icons.Default.ViewList) { nav.elements(ElementKind.SAVED_VIEW) }
+            NavRow(stringResource(R.string.kind_custom_fields), Icons.Default.TextFields) { nav.elements(ElementKind.CUSTOM_FIELD) }
+
+            SectionHeader(stringResource(R.string.settings_preferences))
+            ChoiceRow(stringResource(R.string.settings_default_sort), prefs.sortField, SortField.KNOWN.filter { it != SortField.SCORE }.map { it to it.label() }) { f -> c.settings.update { it.copy(sortField = f) } }
+            ChoiceRow(stringResource(R.string.settings_sort_order), prefs.sortDescending, listOf(true to stringResource(R.string.sort_descending), false to stringResource(R.string.sort_ascending))) { d -> c.settings.update { it.copy(sortDescending = d) } }
+            ChoiceRow(stringResource(R.string.settings_default_search), prefs.searchMode, listOf(
+                SearchMode.TITLE to stringResource(R.string.search_mode_title),
+                SearchMode.TITLE_CONTENT to stringResource(R.string.search_mode_title_content),
+                SearchMode.ADVANCED to stringResource(R.string.search_mode_advanced),
+            )) { m -> c.settings.update { it.copy(searchMode = m) } }
+            SwitchRow(stringResource(R.string.settings_confirm_delete), checked = prefs.confirmDelete) { v -> c.settings.update { it.copy(confirmDelete = v) } }
+            SwitchRow(stringResource(R.string.settings_hide_detail_bar), stringResource(R.string.settings_hide_detail_bar_sub), prefs.hideDetailBar) { v -> c.settings.update { it.copy(hideDetailBar = v) } }
+            SwitchRow(stringResource(R.string.settings_app_lock), stringResource(R.string.settings_app_lock_sub), prefs.biometricLock) { v ->
                 if (v && !dev.danzel.paperdroid.AppLock.isAvailable(ctx)) {
-                    c.messages.show("Keine Displaysperre oder Biometrie eingerichtet")
+                    c.messages.show(dev.danzel.paperdroid.str(R.string.settings_app_lock_unavailable))
                 } else {
                     c.settings.update { it.copy(biometricLock = v) }
                     if (!v) c.appLock.disable()
                 }
             }
-            SwitchRow("Upload per Intent", "Automatisierungs-Apps (z. B. Tasker) dürfen ohne Rückfrage hochladen: dev.danzel.paperdroid.action.UPLOAD", prefs.intentUpload) { v ->
+            SwitchRow(stringResource(R.string.settings_intent_upload), stringResource(R.string.settings_intent_upload_sub), prefs.intentUpload) { v ->
                 c.settings.update { it.copy(intentUpload = v) }
             }
-            NavRow("Filterleiste anpassen", Icons.Default.ViewList, null, nav.filterBar)
+            NavRow(stringResource(R.string.settings_filter_bar), Icons.Default.ViewList, null, nav.filterBar)
+            // Per-app language lives in the system settings from Android 13 on (generated locale config).
+            if (android.os.Build.VERSION.SDK_INT >= 33) NavRow(stringResource(R.string.settings_language), Icons.Default.Language, java.util.Locale.getDefault().displayLanguage) {
+                runCatching {
+                    ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null)))
+                }
+            }
 
-            SectionHeader("Sicherheit & Speicher")
-            NavRow("Client-Zertifikate (mTLS)", Icons.Default.Key, null, nav.identities)
-            NavRow("Speicher & Cache", Icons.Default.Storage, null, nav.storage)
+            SectionHeader(stringResource(R.string.settings_security_storage))
+            NavRow(stringResource(R.string.settings_identities), Icons.Default.Key, null, nav.identities)
+            NavRow(stringResource(R.string.settings_storage), Icons.Default.Storage, null, nav.storage)
 
-            SectionHeader("Über")
-            ListItem(headlineContent = { Text("Paper Droid ${BuildConfig.VERSION_NAME}") }, supportingContent = { Text("Android-Client für Paperless-ngx") },
+            SectionHeader(stringResource(R.string.settings_about))
+            ListItem(headlineContent = { Text("Paper Droid ${BuildConfig.VERSION_NAME}") }, supportingContent = { Text(stringResource(R.string.settings_about_sub)) },
                 leadingContent = { Icon(Icons.Default.Info, null) })
+            NavRow(stringResource(R.string.settings_whats_new), Icons.Default.NewReleases) { releaseNotes = true }
+            NavRow(stringResource(R.string.settings_logs), Icons.Default.Terminal, stringResource(R.string.settings_logs_sub), nav.logs)
+            NavRow(stringResource(R.string.settings_help), Icons.AutoMirrored.Filled.HelpOutline, null) { openUrl(ctx, dev.danzel.paperdroid.Help.TROUBLESHOOTING) }
             HorizontalDivider()
-            ListItem(headlineContent = { Text("Keine Analyse, kein Tracking") }, supportingContent = { Text("Die App spricht ausschließlich mit deinen Paperless-Servern.") },
+            ListItem(headlineContent = { Text(stringResource(R.string.settings_no_tracking)) }, supportingContent = { Text(stringResource(R.string.settings_no_tracking_sub)) },
                 leadingContent = { Icon(Icons.Default.Badge, null) })
         }
     }
+    if (releaseNotes) ReleaseNotesDialog(all = true) { releaseNotes = false }
 }

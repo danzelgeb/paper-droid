@@ -1,5 +1,8 @@
 package dev.danzel.paperdroid.ui.tasks
 
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,7 +60,7 @@ fun TasksIndicator(session: ServerSession, onClick: () -> Unit) {
     if (tasks.isEmpty()) return
     IconButton(onClick = onClick) {
         BadgedBox(badge = { if (active > 0) Badge { Text("$active") } else if (failed > 0) Badge(containerColor = MaterialTheme.colorScheme.error) { Text("$failed") } }) {
-            if (active > 0) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Sync, "Tasks")
+            if (active > 0) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Sync, stringResource(R.string.tasks_title))
         }
     }
 }
@@ -70,19 +73,19 @@ fun TasksScreen(session: ServerSession, onBack: () -> Unit, onOpenDocument: (Int
     val tasks by tracker.tasks.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
-    fun ack(ids: List<Int>) = scope.launch { runCatching { tracker.acknowledge(ids) }.onFailure { c.messages.error(it, "Quittieren") } }
+    fun ack(ids: List<Int>) = scope.launch { runCatching { tracker.acknowledge(ids) }.onFailure { c.messages.error(it, str(R.string.tasks_acknowledge)) } }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Verarbeitung") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
+            title = { Text(stringResource(R.string.tasks_processing)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
             actions = {
                 val done = tasks.filterNot { it.status.isActive }.map { it.id }
-                if (done.isNotEmpty()) IconButton(onClick = { ack(done) }) { Icon(Icons.Default.DoneAll, "Alle quittieren") }
+                if (done.isNotEmpty()) IconButton(onClick = { ack(done) }) { Icon(Icons.Default.DoneAll, stringResource(R.string.tasks_acknowledge_all)) }
             },
         )
     }) { pad ->
         PullToRefreshBox(refreshing, { scope.launch { refreshing = true; tracker.refresh(); refreshing = false } }, Modifier.padding(pad).fillMaxSize()) {
-            if (tasks.isEmpty()) Box(Modifier.fillMaxSize()) { Text("Keine offenen Tasks", Modifier.align(Alignment.Center)) }
+            if (tasks.isEmpty()) Box(Modifier.fillMaxSize()) { Text(stringResource(R.string.tasks_none), Modifier.align(Alignment.Center)) }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(tasks, key = { it.id }) { t ->
                     val target = t.relatedDocument ?: t.duplicateOf
@@ -99,10 +102,10 @@ fun TasksScreen(session: ServerSession, onBack: () -> Unit, onOpenDocument: (Int
                         supportingContent = {
                             Text(listOfNotNull(
                                 t.status.name, t.created?.display(), t.result,
-                                t.duplicateOf?.let { "Duplikat von #$it" },
+                                t.duplicateOf?.let { stringResource(R.string.tasks_duplicate_of, it) },
                             ).joinToString(" · "))
                         },
-                        trailingContent = { if (!t.status.isActive) IconButton(onClick = { ack(listOf(t.id)) }) { Icon(Icons.Default.Close, "Quittieren") } },
+                        trailingContent = { if (!t.status.isActive) IconButton(onClick = { ack(listOf(t.id)) }) { Icon(Icons.Default.Close, stringResource(R.string.tasks_acknowledge)) } },
                         modifier = Modifier.clickable(enabled = target != null) { target?.let(onOpenDocument) },
                     )
                     HorizontalDivider()

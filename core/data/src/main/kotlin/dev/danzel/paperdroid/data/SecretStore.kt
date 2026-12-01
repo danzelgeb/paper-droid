@@ -55,5 +55,7 @@ class SecretStore(context: Context) {
     fun names(prefix: String): List<String> = prefs.all.keys.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }
 
     fun token(serverId: String) = getString("token:$serverId")
+    /** Stored but not decryptable (e.g. keystore unavailable) is different from missing. */
+    fun hasToken(serverId: String) = prefs.contains("token:$serverId")
     fun setToken(serverId: String, token: String?) = putString("token:$serverId", token)
 }

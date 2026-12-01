@@ -1,5 +1,8 @@
 package dev.danzel.paperdroid.ui.filter
 
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,8 +51,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 private fun opLabel(op: String) = when (op) {
-    "exists" -> "existiert"; "isnull" -> "ist leer"; "exact" -> "ist gleich"; "gt" -> ">"; "gte" -> "≥"; "lt" -> "<"; "lte" -> "≤"
-    "in" -> "ist eines von"; "contains" -> "enthält"; "icontains" -> "enthält (Text)"; "range" -> "zwischen"; else -> op
+    "exists" -> str(R.string.cfq_exists); "isnull" -> str(R.string.cfq_isnull); "exact" -> str(R.string.cfq_exact); "gt" -> ">"; "gte" -> "≥"; "lt" -> "<"; "lte" -> "≤"
+    "in" -> str(R.string.cfq_in); "contains" -> str(R.string.cfq_contains); "icontains" -> str(R.string.cfq_icontains); "range" -> str(R.string.cfq_range); else -> op
 }
 
 private fun defaultArg(op: CfOp, type: CustomFieldType): JsonElement = when (op) {
@@ -61,9 +64,9 @@ private fun defaultArg(op: CfOp, type: CustomFieldType): JsonElement = when (op)
 @Composable
 fun CustomFieldQuerySheet(fields: List<CustomField>, value: CustomFieldQuery?, onChange: (CustomFieldQuery?) -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        SheetTitle("Custom Fields") { TextButton(onClick = { onChange(null) }) { Text("Zurücksetzen") } }
+        SheetTitle(stringResource(R.string.kind_custom_fields)) { TextButton(onClick = { onChange(null) }) { Text(stringResource(R.string.action_reset)) } }
         if (fields.isEmpty()) {
-            Text("Keine Custom Fields vorhanden.", Modifier.padding(16.dp)); return@Column
+            Text(stringResource(R.string.cfq_no_fields), Modifier.padding(16.dp)); return@Column
         }
         val root = when (value) {
             null -> null
@@ -72,7 +75,7 @@ fun CustomFieldQuerySheet(fields: List<CustomField>, value: CustomFieldQuery?, o
         }
         if (root == null) {
             TextButton(onClick = { onChange(CustomFieldQuery.Op(CfLogical.AND, listOf(newExpr(fields)))) }, Modifier.padding(horizontal = 8.dp)) {
-                Icon(Icons.Default.Add, null); Text("Bedingung hinzufügen")
+                Icon(Icons.Default.Add, null); Text(stringResource(R.string.cfq_add_condition))
             }
         } else {
             Group(root, fields, depth = 0, onChange = { onChange(it?.takeIf { g -> (g as CustomFieldQuery.Op).children.isNotEmpty() }) })
@@ -88,10 +91,10 @@ private fun Group(node: CustomFieldQuery.Op, fields: List<CustomField>, depth: I
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-                    SegmentedButton(node.op == CfLogical.AND, { onChange(node.copy(op = CfLogical.AND)) }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Alle (UND)") }
-                    SegmentedButton(node.op == CfLogical.OR, { onChange(node.copy(op = CfLogical.OR)) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("Eine (ODER)") }
+                    SegmentedButton(node.op == CfLogical.AND, { onChange(node.copy(op = CfLogical.AND)) }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.cfq_all_and)) }
+                    SegmentedButton(node.op == CfLogical.OR, { onChange(node.copy(op = CfLogical.OR)) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.cfq_any_or)) }
                 }
-                if (depth > 0) IconButton(onClick = { onChange(null) }) { Icon(Icons.Default.Close, "Gruppe entfernen") }
+                if (depth > 0) IconButton(onClick = { onChange(null) }) { Icon(Icons.Default.Close, stringResource(R.string.cfq_remove_group)) }
             }
             node.children.forEachIndexed { i, child ->
                 val replace: (CustomFieldQuery?) -> Unit = { n ->
@@ -105,10 +108,10 @@ private fun Group(node: CustomFieldQuery.Op, fields: List<CustomField>, depth: I
                 }
             }
             Row {
-                TextButton(onClick = { onChange(node.copy(children = node.children + newExpr(fields))) }) { Icon(Icons.Default.Add, null); Text("Bedingung") }
+                TextButton(onClick = { onChange(node.copy(children = node.children + newExpr(fields))) }) { Icon(Icons.Default.Add, null); Text(stringResource(R.string.cfq_condition)) }
                 if (depth < 3) TextButton(onClick = {
                     onChange(node.copy(children = node.children + CustomFieldQuery.Op(if (node.op == CfLogical.AND) CfLogical.OR else CfLogical.AND, listOf(newExpr(fields)))))
-                }) { Icon(Icons.Default.Add, null); Text("Gruppe") }
+                }) { Icon(Icons.Default.Add, null); Text(stringResource(R.string.cfq_group)) }
             }
         }
     }
@@ -122,7 +125,7 @@ private fun ExprRow(e: CustomFieldQuery.Expr, fields: List<CustomField>, onChang
     val ops = CfOp.forType(type).map { it.wire }.let { if (e.op in it) it else it + e.op }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.Center) {
-            Dropdown(field?.name ?: "Feld #${e.field}", fields.map { it.id to it.name }) { id ->
+            Dropdown(field?.name ?: stringResource(R.string.cf_field_n, e.field), fields.map { it.id to it.name }) { id ->
                 val t = fields.first { it.id == id }.dataType
                 val op = if (CfOp.of(e.op) in CfOp.forType(t)) CfOp.of(e.op)!! else CfOp.EXISTS
                 onChange(CustomFieldQuery.Expr(id, op.wire, defaultArg(op, t)))
@@ -130,7 +133,7 @@ private fun ExprRow(e: CustomFieldQuery.Expr, fields: List<CustomField>, onChang
             Dropdown(opLabel(e.op), ops.map { it to opLabel(it) }) { op ->
                 onChange(e.copy(op = op, arg = CfOp.of(op)?.let { defaultArg(it, type) } ?: e.arg))
             }
-            IconButton(onClick = { onChange(null) }) { Icon(Icons.Default.Close, "Entfernen") }
+            IconButton(onClick = { onChange(null) }) { Icon(Icons.Default.Close, stringResource(R.string.action_remove)) }
         }
         ArgEditor(e, field, type, onChange)
     }
@@ -143,8 +146,8 @@ private fun ArgEditor(e: CustomFieldQuery.Expr, field: CustomField?, type: Custo
         "exists", "isnull" -> {
             val on = (e.arg as? JsonPrimitive)?.let { it.booleanOrNull ?: (it.content == "true") } ?: true
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(on, { onChange(e.copy(arg = JsonPrimitive("true"))) }, { Text("ja") })
-                FilterChip(!on, { onChange(e.copy(arg = JsonPrimitive("false"))) }, { Text("nein") })
+                FilterChip(on, { onChange(e.copy(arg = JsonPrimitive("true"))) }, { Text(stringResource(R.string.cfq_yes)) })
+                FilterChip(!on, { onChange(e.copy(arg = JsonPrimitive("false"))) }, { Text(stringResource(R.string.cfq_no)) })
             }
         }
         "in" -> if (type == CustomFieldType.SELECT && field != null) {
@@ -164,13 +167,13 @@ private fun ArgEditor(e: CustomFieldQuery.Expr, field: CustomField?, type: Custo
             type == CustomFieldType.BOOLEAN -> {
                 val on = (e.arg as? JsonPrimitive)?.booleanOrNull ?: false
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(on, { onChange(e.copy(arg = JsonPrimitive(true))) }, { Text("wahr") })
-                    FilterChip(!on, { onChange(e.copy(arg = JsonPrimitive(false))) }, { Text("falsch") })
+                    FilterChip(on, { onChange(e.copy(arg = JsonPrimitive(true))) }, { Text(stringResource(R.string.cfq_true)) })
+                    FilterChip(!on, { onChange(e.copy(arg = JsonPrimitive(false))) }, { Text(stringResource(R.string.cfq_false)) })
                 }
             }
             type == CustomFieldType.SELECT && field != null -> {
                 val cur = (e.arg as? JsonPrimitive)?.content
-                Dropdown(field.selectOptions.firstOrNull { it.id == cur }?.label ?: "Option wählen", field.selectOptions.map { it.id to it.label }) {
+                Dropdown(field.selectOptions.firstOrNull { it.id == cur }?.label ?: stringResource(R.string.cfq_pick_option), field.selectOptions.map { it.id to it.label }) {
                     onChange(e.copy(arg = JsonPrimitive(it)))
                 }
             }
@@ -195,7 +198,7 @@ private fun TextArg(e: CustomFieldQuery.Expr, type: CustomFieldType, onChange: (
             onChange(e.copy(arg = arg))
         },
         singleLine = true,
-        placeholder = { Text(if (type == CustomFieldType.DATE) "JJJJ-MM-TT" else "Wert") },
+        placeholder = { Text(if (type == CustomFieldType.DATE) stringResource(R.string.cfq_date_hint) else stringResource(R.string.cfq_value)) },
         keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text),
         modifier = Modifier.fillMaxWidth(),
     )
@@ -213,7 +216,7 @@ private fun ListArg(e: CustomFieldQuery.Expr, onChange: (CustomFieldQuery?) -> U
             val items = it.split(',').map(String::trim).filter(String::isNotEmpty).map { s -> s.toIntOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(s) }
             onChange(e.copy(arg = JsonArray(items)))
         },
-        singleLine = true, placeholder = { Text("Werte/IDs, kommagetrennt") }, modifier = Modifier.fillMaxWidth(),
+        singleLine = true, placeholder = { Text(stringResource(R.string.cfq_values_hint)) }, modifier = Modifier.fillMaxWidth(),
     )
 }
 

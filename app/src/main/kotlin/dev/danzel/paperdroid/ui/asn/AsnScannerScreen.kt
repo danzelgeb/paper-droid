@@ -1,5 +1,7 @@
 package dev.danzel.paperdroid.ui.asn
 
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -111,15 +113,15 @@ fun AsnScannerScreen(session: ServerSession, onBack: () -> Unit, onOpenDocument:
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("ASN scannen") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
+            title = { Text(stringResource(R.string.asn_scan)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
         )
     }) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             if (granted) CameraPreview(::onCode)
             else Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Für den Scanner wird die Kamera benötigt.")
-                Button(onClick = { permission.launch(Manifest.permission.CAMERA) }, Modifier.padding(top = 12.dp)) { Text("Kamera erlauben") }
+                Text(stringResource(R.string.asn_camera_needed))
+                Button(onClick = { permission.launch(Manifest.permission.CAMERA) }, Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.asn_allow_camera)) }
             }
             LazyColumn(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
@@ -151,10 +153,10 @@ private fun HitCard(session: ServerSession, hit: Hit, onOpen: (Int) -> Unit) {
             Column(Modifier.weight(1f)) {
                 val (title, sub) = when (hit) {
                     is Hit.Found -> hit.doc.title to "ASN ${hit.asn}"
-                    is Hit.Loading -> "ASN ${hit.asn}" to "Suche Dokument …"
-                    is Hit.Missing -> "ASN ${hit.asn}" to "Kein Dokument mit dieser ASN"
+                    is Hit.Loading -> "ASN ${hit.asn}" to stringResource(R.string.asn_searching)
+                    is Hit.Missing -> "ASN ${hit.asn}" to stringResource(R.string.asn_missing)
                     is Hit.Failed -> "ASN ${hit.asn}" to hit.message
-                    is Hit.NoAsn -> "Keine ASN" to hit.text
+                    is Hit.NoAsn -> stringResource(R.string.asn_none) to hit.text
                 }
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

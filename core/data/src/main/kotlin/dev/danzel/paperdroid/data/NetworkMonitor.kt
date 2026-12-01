@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class NetworkStatus(val online: Boolean, val metered: Boolean, val vpn: Boolean)
+data class NetworkStatus(val online: Boolean, val metered: Boolean, val vpn: Boolean, val dataSaver: Boolean = false)
 
 /** Tracks connectivity; a change of the VPN state bumps [changes] so failed loads can retry. */
 class NetworkMonitor(context: Context) {
@@ -39,6 +39,8 @@ class NetworkMonitor(context: Context) {
             online = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
             metered = cm.isActiveNetworkMetered,
             vpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true,
+            // Android's Data Saver is the counterpart of iOS Low Data Mode: sync always pauses (spec 01 §8.2)
+            dataSaver = cm.isActiveNetworkMetered && cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED,
         )
     }
 

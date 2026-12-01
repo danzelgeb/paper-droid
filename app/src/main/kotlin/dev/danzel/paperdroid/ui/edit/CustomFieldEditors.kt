@@ -1,5 +1,8 @@
 package dev.danzel.paperdroid.ui.edit
 
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,7 +65,7 @@ private fun JsonElement?.str(): String? = (this as? JsonPrimitive)?.takeIf { thi
 fun displayValue(field: CustomField?, value: JsonElement?): String {
     if (value == null || value is JsonNull) return "–"
     return when (field?.dataType) {
-        CustomFieldType.BOOLEAN -> if ((value as? JsonPrimitive)?.booleanOrNull == true) "Ja" else "Nein"
+        CustomFieldType.BOOLEAN -> if ((value as? JsonPrimitive)?.booleanOrNull == true) str(R.string.common_yes) else str(R.string.common_no)
         CustomFieldType.DATE -> value.str()?.let(Dates::parseDate)?.display() ?: value.str() ?: "–"
         CustomFieldType.SELECT -> {
             val v = value.str()
@@ -97,16 +100,16 @@ fun CustomFieldsEditor(
             val field = lookup.customFieldMap[inst.field]
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text(field?.name ?: "Feld #${inst.field}", style = MaterialTheme.typography.labelLarge)
+                    Text(field?.name ?: stringResource(R.string.cf_field_n, inst.field), style = MaterialTheme.typography.labelLarge)
                     FieldValueEditor(field, inst.value, { v -> onChange(values.toMutableList().also { it[i] = inst.copy(value = v) }) }, searchDocuments, selfId)
                 }
-                IconButton(onClick = { onChange(values.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Default.Close, "Feld entfernen") }
+                IconButton(onClick = { onChange(values.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Default.Close, stringResource(R.string.cf_remove_field)) }
             }
             HorizontalDivider()
         }
         val available = lookup.customFields.filter { f -> values.none { it.field == f.id } }
         if (available.isNotEmpty()) Box {
-            TextButton(onClick = { adding = true }) { Icon(Icons.Default.Add, null); Text("Feld hinzufügen") }
+            TextButton(onClick = { adding = true }) { Icon(Icons.Default.Add, null); Text(stringResource(R.string.cf_add_field)) }
             DropdownMenu(adding, { adding = false }) {
                 available.forEach { f -> DropdownMenuItem({ Text(f.name) }, { onChange(values + CustomFieldInstance(f.id, JsonNull)); adding = false }) }
             }
@@ -122,7 +125,7 @@ fun FieldValueEditor(
 ) {
     val type = field?.dataType ?: CustomFieldType.UNKNOWN
     if (!editable(type, value)) {
-        Text("${displayValue(field, value)} (nicht bearbeitbar)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.cf_not_editable, displayValue(field, value)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     when (type) {
@@ -133,7 +136,7 @@ fun FieldValueEditor(
                 singleLine = type != CustomFieldType.LONGTEXT, minLines = if (type == CustomFieldType.LONGTEXT) 3 else 1,
                 keyboardOptions = KeyboardOptions(keyboardType = if (type == CustomFieldType.URL) KeyboardType.Uri else KeyboardType.Text),
                 trailingIcon = if (type == CustomFieldType.URL && !value.str().isNullOrBlank()) ({
-                    IconButton(onClick = { runCatching { uri.openUri(value.str()!!) } }) { Icon(Icons.AutoMirrored.Filled.OpenInNew, "Öffnen") }
+                    IconButton(onClick = { runCatching { uri.openUri(value.str()!!) } }) { Icon(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.action_open)) }
                 }) else null,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -165,8 +168,8 @@ fun FieldValueEditor(
                 onChange(if (a == null) JsonNull else JsonPrimitive(Monetary(cur.uppercase().takeIf { it.length == 3 }, a).encode()))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(cur, { cur = it.uppercase().filter(Char::isLetter).take(3); emit() }, label = { Text("Währung") }, singleLine = true, modifier = Modifier.width(100.dp))
-                OutlinedTextField(amount, { amount = it; emit() }, label = { Text("Betrag") }, singleLine = true,
+                OutlinedTextField(cur, { cur = it.uppercase().filter(Char::isLetter).take(3); emit() }, label = { Text(stringResource(R.string.cf_currency)) }, singleLine = true, modifier = Modifier.width(100.dp))
+                OutlinedTextField(amount, { amount = it; emit() }, label = { Text(stringResource(R.string.cf_amount)) }, singleLine = true,
                     isError = amount.isNotBlank() && amount.replace(',', '.').toBigDecimalOrNull() == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
             }
@@ -175,8 +178,8 @@ fun FieldValueEditor(
             var picking by remember { mutableStateOf(false) }
             val d = value.str()?.let(Dates::parseDate)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AssistChip(onClick = { picking = true }, label = { Text(d?.display() ?: "Datum wählen") })
-                if (d != null) IconButton(onClick = { onChange(JsonNull) }) { Icon(Icons.Default.Close, "Leeren") }
+                AssistChip(onClick = { picking = true }, label = { Text(d?.display() ?: stringResource(R.string.cf_pick_date)) })
+                if (d != null) IconButton(onClick = { onChange(JsonNull) }) { Icon(Icons.Default.Close, stringResource(R.string.action_clear)) }
             }
             if (picking) DatePickerSheet(d, { picking = false }) { onChange(JsonPrimitive(Dates.formatDate(it))) }
         }
@@ -185,11 +188,11 @@ fun FieldValueEditor(
             var open by remember { mutableStateOf(false) }
             val opts = field!!.selectOptions
             val cur = value.str()
-            val label = opts.firstOrNull { it.id == cur }?.label ?: (value as? JsonPrimitive)?.intOrNull?.let { opts.getOrNull(it)?.label } ?: "Auswählen"
+            val label = opts.firstOrNull { it.id == cur }?.label ?: (value as? JsonPrimitive)?.intOrNull?.let { opts.getOrNull(it)?.label } ?: stringResource(R.string.cf_select)
             Box {
                 AssistChip(onClick = { open = true }, label = { Text(label) })
                 DropdownMenu(open, { open = false }) {
-                    DropdownMenuItem({ Text("– keine –") }, { onChange(JsonNull); open = false })
+                    DropdownMenuItem({ Text(stringResource(R.string.common_none_option)) }, { onChange(JsonNull); open = false })
                     opts.forEach { o -> DropdownMenuItem({ Text(o.label) }, { onChange(JsonPrimitive(o.id)); open = false }) }
                 }
             }
@@ -207,10 +210,10 @@ fun FieldValueEditor(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ids.forEach { id ->
                     InputChip(true, { onChange(JsonArray((ids - id).map(::JsonPrimitive))) }, { Text(titles[id] ?: "#$id") },
-                        trailingIcon = { Icon(Icons.Default.Close, "Entfernen") })
+                        trailingIcon = { Icon(Icons.Default.Close, stringResource(R.string.action_remove)) })
                 }
             }
-            OutlinedTextField(query, { query = it }, placeholder = { Text("Dokument suchen …") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(query, { query = it }, placeholder = { Text(stringResource(R.string.cf_search_document)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             results.take(8).forEach { d ->
                 TextButton(onClick = {
                     titles = titles + (d.id to d.title)

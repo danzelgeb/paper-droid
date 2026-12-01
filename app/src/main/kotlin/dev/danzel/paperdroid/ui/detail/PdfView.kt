@@ -1,5 +1,7 @@
 package dev.danzel.paperdroid.ui.detail
 
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
 import android.graphics.Bitmap
 import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
@@ -143,7 +145,7 @@ fun PdfView(
                 val sz = pdf.sizes[i]
                 Box(Modifier.fillMaxWidth().aspectRatio(sz.width / sz.height).background(Color.White)) {
                     val bmp by produceState<Bitmap?>(null, i, renderWidth) { value = runCatching { pdf.render(i, renderWidth) }.getOrNull() }
-                    bmp?.let { Image(it.asImageBitmap(), "Seite ${i + 1}", Modifier.fillMaxSize()) }
+                    bmp?.let { Image(it.asImageBitmap(), stringResource(R.string.pdf_page_n, i + 1), Modifier.fillMaxSize()) }
                     val pageHits = hits.withIndex().filter { it.value.page == i }
                     if (pageHits.isNotEmpty()) Canvas(Modifier.fillMaxSize()) {
                         val f = size.width / sz.width

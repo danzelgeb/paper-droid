@@ -1,5 +1,7 @@
 package dev.danzel.paperdroid.ui.common
 
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,9 +26,9 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 @Composable
-fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String = "Suchen", modifier: Modifier = Modifier) {
+fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String = "", modifier: Modifier = Modifier) {
     OutlinedTextField(
-        value, onChange, singleLine = true, placeholder = { Text(placeholder) },
+        value, onChange, singleLine = true, placeholder = { Text(placeholder.ifEmpty { stringResource(R.string.action_search) }) },
         leadingIcon = { Icon(Icons.Default.Search, null) },
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     )
@@ -56,8 +58,8 @@ fun DatePickerSheet(initial: LocalDate?, onDismiss: () -> Unit, onPick: (LocalDa
             TextButton(onClick = {
                 state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
                 onDismiss()
-            }) { Text("OK") }
+            }) { Text(stringResource(R.string.action_ok)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     ) { DatePicker(state) }
 }

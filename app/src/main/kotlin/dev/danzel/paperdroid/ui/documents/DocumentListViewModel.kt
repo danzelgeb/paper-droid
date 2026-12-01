@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import dev.danzel.paperdroid.AppContainer
 import dev.danzel.paperdroid.data.ListSnapshot
 import dev.danzel.paperdroid.data.ServerSession
+import dev.danzel.paperdroid.R
 import dev.danzel.paperdroid.describe
+import dev.danzel.paperdroid.helpUrl
+import dev.danzel.paperdroid.str
 import dev.danzel.paperdroid.model.Document
 import dev.danzel.paperdroid.model.FilterState
 import dev.danzel.paperdroid.model.ObjectPermissions
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -52,8 +56,15 @@ class DocumentListViewModel(private val c: AppContainer, val session: ServerSess
     private val key = _filter.map { session.queryKey(it) }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, session.queryKey(_filter.value))
 
-    val snapshot: StateFlow<ListSnapshot?> = key.flatMapLatest { session.observeList(it) }
+    /** Virtual view "Kept offline" (spec 01 §3): a local list, never loaded from the server. */
+    val keptOnly = MutableStateFlow(false)
+
+    val snapshot: StateFlow<ListSnapshot?> = combine(key, keptOnly) { k, kept -> k to kept }
+        .flatMapLatest { (k, kept) -> if (kept) session.observeKeptList() else session.observeList(k) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val keptIds: StateFlow<Set<Int>> = session.keptIds.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    val fileDocIds: StateFlow<Set<Int>> = session.fileDocIds.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     private val _load = MutableStateFlow(LoadState())
     val load: StateFlow<LoadState> = _load.asStateFlow()
@@ -68,7 +79,7 @@ class DocumentListViewModel(private val c: AppContainer, val session: ServerSess
 
     init {
         viewModelScope.launch { _search.debounce(500).distinctUntilChanged().collect { t -> _filter.update { it.copy(searchText = t) } } }
-        viewModelScope.launch { key.collect { refresh() } }
+        viewModelScope.launch { key.collect { k -> session.markViewed(k); refresh() } }
         // retry after connectivity/VPN changes (spec 01 §10)
         viewModelScope.launch { c.network.changes.drop(1).collect { if (_load.value.error != null) refresh(); refreshElements() } }
         // react to changed default sort/search mode immediately
@@ -88,7 +99,7 @@ class DocumentListViewModel(private val c: AppContainer, val session: ServerSess
                         val next = cmd.link.apply(_filter.value)
                         _search.value = next.searchText
                         _filter.value = next
-                    } catch (e: Exception) { c.messages.show("Ungültiger Deep Link: ${e.message}") }
+                    } catch (e: Exception) { c.messages.error(e) }
                 }
             }
         }
@@ -96,15 +107,19 @@ class DocumentListViewModel(private val c: AppContainer, val session: ServerSess
 
     fun refreshElements() = viewModelScope.launch { runCatching { session.refreshElements() } }
 
-    /** Reload first page (pull-to-refresh forces elements too). */
+    /** Reload first page (pull-to-refresh forces elements and a sync round too). */
     fun refresh(force: Boolean = false) {
         loadJob?.cancel()
+        if (force) c.sync.request(dev.danzel.paperdroid.data.sync.SyncTrigger.PULL_TO_REFRESH, setOf(session.id))
+        if (keptOnly.value) return
         val f = _filter.value
         loadJob = viewModelScope.launch {
             _load.value = LoadState(refreshing = true)
             if (force) runCatching { session.refreshElements() }
             _load.value = try {
-                session.loadPage(f, 1)
+                val first = session.loadPage(f, 1)
+                // opened lists are cached completely: page 1 now, the rest of the order in the background (spec 02 §5.3)
+                if (first.size >= ServerSession.PAGE_SIZE) launch { runCatching { session.refreshMembership(session.queryKey(f), session.listParams(f)) } }
                 LoadState()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -113,8 +128,21 @@ class DocumentListViewModel(private val c: AppContainer, val session: ServerSess
         }
     }
 
+    fun showKept(on: Boolean) {
+        keptOnly.value = on
+        if (!on) refresh()
+    }
+
+    fun toggleKeep(doc: Document) = viewModelScope.launch {
+        val keep = doc.id !in keptIds.value
+        session.keep(doc.id, keep)
+        // kept documents download right away, on any connection (spec 01 §9)
+        if (keep) runCatching { session.documentFile(doc, dev.danzel.paperdroid.data.FileKind.ARCHIVE) }.onFailure { c.messages.error(it) }
+    }
+
     /** Infinite scroll: load the page containing the first missing position. */
     fun loadMore() {
+        if (keptOnly.value) return
         val snap = snapshot.value ?: return
         val total = snap.total ?: return
         if (_load.value.refreshing || _load.value.loadingMore) return
@@ -147,6 +175,7 @@ class DocumentListViewModel(private val c: AppContainer, val session: ServerSess
     }
 
     fun selectView(view: SavedView?) {
+        keptOnly.value = false
         _search.value = ""
         val p = c.settings.prefs.value
         _filter.value = if (view == null) FilterState(sorting = p.defaultSorting, searchMode = p.searchMode)
@@ -182,8 +211,8 @@ class DocumentListViewModel(private val c: AppContainer, val session: ServerSess
                 val body = v.copy(filterRules = f.rules(session.client.features), sortField = f.sorting.field.raw, sortReverse = f.sorting.descending)
                 val saved = session.api.updateElement(ElementKind.SAVED_VIEW, v.id, Bodies.savedView(body, create = false), SavedView.serializer())
                 session.cacheElement(ElementKind.SAVED_VIEW, SavedView.serializer(), saved, saved.id, saved.name)
-                c.messages.show("Ansicht gespeichert")
-            } catch (e: Exception) { c.messages.error(e, "Speichern fehlgeschlagen") }
+                c.messages.show(str(R.string.view_saved))
+            } catch (e: Exception) { c.messages.error(e, str(R.string.msg_save_failed)) }
         }
     }
 
@@ -197,8 +226,8 @@ class DocumentListViewModel(private val c: AppContainer, val session: ServerSess
                 val saved = session.api.createElement(ElementKind.SAVED_VIEW, Bodies.savedView(body, create = true), SavedView.serializer())
                 session.cacheElement(ElementKind.SAVED_VIEW, SavedView.serializer(), saved, saved.id, saved.name)
                 _filter.update { it.copy(savedView = saved.id) }
-                c.messages.show("Ansicht „$name“ angelegt")
-            } catch (e: Exception) { c.messages.error(e, "Speichern fehlgeschlagen") }
+                c.messages.show(str(R.string.view_created, name))
+            } catch (e: Exception) { c.messages.error(e, str(R.string.msg_save_failed)) }
         }
     }
 
@@ -208,13 +237,13 @@ class DocumentListViewModel(private val c: AppContainer, val session: ServerSess
 
     fun delete(doc: Document) = viewModelScope.launch {
         try { session.deleteDocument(doc.id) } catch (e: Exception) {
-            c.messages.show(if (e is RequestError.Forbidden) "Löschen nicht erlaubt: ${doc.title}" else "Löschen fehlgeschlagen: ${describe(e)}")
+            c.messages.show(if (e is RequestError.Forbidden) str(R.string.msg_delete_forbidden, doc.title) else str(R.string.msg_delete_failed, describe(e)), helpUrl(e))
         }
     }
 
     fun removeInboxTags(doc: Document) = viewModelScope.launch {
         try { session.removeInboxTags(doc, lookup.value.tags) } catch (e: Exception) {
-            c.messages.show(if (e is RequestError.Forbidden) "Ändern nicht erlaubt: ${doc.title}" else "Inbox-Tags entfernen fehlgeschlagen: ${describe(e)}")
+            c.messages.show(if (e is RequestError.Forbidden) str(R.string.msg_change_forbidden, doc.title) else str(R.string.msg_remove_inbox_failed, describe(e)), helpUrl(e))
         }
     }
 

@@ -1,5 +1,8 @@
 package dev.danzel.paperdroid.ui.settings
 
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,8 +66,8 @@ import kotlinx.coroutines.launch
 private val colors = listOf("#a6cee3", "#1f78b4", "#b2df8a", "#33a02c", "#fb9a99", "#e31a1c", "#fdbf6f", "#ff7f00", "#cab2d6", "#6a3d9a", "#ffff99", "#b15928", "#000000", "#ffffff")
 
 private fun algoLabel(a: MatchingAlgorithm) = when (a) {
-    MatchingAlgorithm.NONE -> "Keine"; MatchingAlgorithm.ANY -> "Irgendein Wort"; MatchingAlgorithm.ALL -> "Alle Wörter"
-    MatchingAlgorithm.LITERAL -> "Exakt"; MatchingAlgorithm.REGEX -> "Regulärer Ausdruck"; MatchingAlgorithm.FUZZY -> "Ungefähr"; MatchingAlgorithm.AUTO -> "Automatisch"
+    MatchingAlgorithm.NONE -> str(R.string.match_none); MatchingAlgorithm.ANY -> str(R.string.match_any); MatchingAlgorithm.ALL -> str(R.string.match_all)
+    MatchingAlgorithm.LITERAL -> str(R.string.match_literal); MatchingAlgorithm.REGEX -> str(R.string.match_regex); MatchingAlgorithm.FUZZY -> str(R.string.match_fuzzy); MatchingAlgorithm.AUTO -> str(R.string.match_auto)
 }
 
 /** Create/edit for tags, correspondents, document types, storage paths, saved views (spec 01 §7). */
@@ -151,20 +154,20 @@ fun ElementEditScreen(session: ServerSession, kind: ElementKind, id: Int?, onDon
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(if (create) "Neu: ${kind.title()}" else name) },
-            navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
+            title = { Text(if (create) stringResource(R.string.element_new, kind.title()) else name) },
+            navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
             actions = {
                 if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                else TextButton(onClick = { save() }, enabled = name.isNotBlank()) { Text("Speichern") }
+                else TextButton(onClick = { save() }, enabled = name.isNotBlank()) { Text(stringResource(R.string.action_save)) }
             },
         )
     }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(16.dp))
+            OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.field_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(16.dp))
             error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) }
 
             if (kind == ElementKind.TAG) {
-                SectionHeader("Farbe")
+                SectionHeader(stringResource(R.string.element_color))
                 FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     colors.forEach { col ->
                         Box(Modifier.size(36.dp).clip(CircleShape).background(parseColor(col))
@@ -173,33 +176,33 @@ fun ElementEditScreen(session: ServerSession, kind: ElementKind, id: Int?, onDon
                 }
                 OutlinedTextField(color, { if (it.length <= 7) color = it }, label = { Text("Hex") }, singleLine = true,
                     isError = !Regex("^#[0-9a-fA-F]{6}$").matches(color), modifier = Modifier.padding(16.dp))
-                SwitchRow("Inbox-Tag", "Wird neuen Dokumenten automatisch zugewiesen", inbox) { inbox = it }
-                ChoiceRow("Übergeordneter Tag", parent, listOf<Pair<Int?, String>>(null to "– keiner –") +
+                SwitchRow(stringResource(R.string.element_inbox_tag), stringResource(R.string.element_inbox_tag_sub), inbox) { inbox = it }
+                ChoiceRow(stringResource(R.string.element_parent_tag), parent, listOf<Pair<Int?, String>>(null to stringResource(R.string.common_none_m)) +
                     lookup.tags.filter { it.id != id }.map { it.id to it.name }) { parent = it }
             }
             if (kind == ElementKind.STORAGE_PATH) {
-                OutlinedTextField(path, { path = it }, label = { Text("Pfad-Template") }, placeholder = { Text("{{ created_year }}/{{ correspondent }}/{{ title }}") },
+                OutlinedTextField(path, { path = it }, label = { Text(stringResource(R.string.element_path_template)) }, placeholder = { Text("{{ created_year }}/{{ correspondent }}/{{ title }}") },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             }
             if (kind == ElementKind.SAVED_VIEW) {
-                SwitchRow("In Seitenleiste zeigen", checked = sidebar) { sidebar = it }
-                SwitchRow("Auf Dashboard zeigen", checked = dashboard) { dashboard = it }
-                ChoiceRow("Sortierung", sortField, (SortField.KNOWN + lookup.customFields.map { SortField.customField(it.id) }).map { it.raw to it.label(lookup.customFieldMap) }) { sortField = it }
-                ChoiceRow("Reihenfolge", sortReverse, listOf(true to "Absteigend", false to "Aufsteigend")) { sortReverse = it }
-                Text("${existingV?.filterRules?.size ?: 0} Filterregeln – ändern über die Dokumentliste („Ansicht geändert → Speichern“).",
+                SwitchRow(stringResource(R.string.view_show_in_sidebar), checked = sidebar) { sidebar = it }
+                SwitchRow(stringResource(R.string.view_show_on_dashboard), checked = dashboard) { dashboard = it }
+                ChoiceRow(stringResource(R.string.field_sorting), sortField, (SortField.KNOWN + lookup.customFields.map { SortField.customField(it.id) }).map { it.raw to it.label(lookup.customFieldMap) }) { sortField = it }
+                ChoiceRow(stringResource(R.string.settings_sort_order), sortReverse, listOf(true to stringResource(R.string.sort_descending), false to stringResource(R.string.sort_ascending))) { sortReverse = it }
+                Text(stringResource(R.string.element_view_rules_hint, existingV?.filterRules?.size ?: 0),
                     Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
             }
             if (kind != ElementKind.SAVED_VIEW) {
-                SectionHeader("Automatische Zuweisung")
-                ChoiceRow("Algorithmus", algo, MatchingAlgorithm.entries.map { it.code to algoLabel(it) }) { algo = it }
+                SectionHeader(stringResource(R.string.element_matching))
+                ChoiceRow(stringResource(R.string.element_algorithm), algo, MatchingAlgorithm.entries.map { it.code to algoLabel(it) }) { algo = it }
                 if (algo != MatchingAlgorithm.NONE.code && algo != MatchingAlgorithm.AUTO.code) {
-                    OutlinedTextField(match, { match = it }, label = { Text("Suchtext") }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-                    SwitchRow("Groß-/Kleinschreibung ignorieren", checked = insensitive) { insensitive = it }
+                    OutlinedTextField(match, { match = it }, label = { Text(stringResource(R.string.element_match_text)) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                    SwitchRow(stringResource(R.string.element_case_insensitive), checked = insensitive) { insensitive = it }
                 }
             }
             if (showPerms) {
-                SectionHeader("Eigentümer & Berechtigungen")
-                ChoiceRow("Eigentümer", owner, listOf<Pair<Int?, String>>(null to if (create) "Server-Standard" else "Niemand") + lookup.users.map { it.id to it.username }) { owner = it }
+                SectionHeader(stringResource(R.string.element_owner_permissions))
+                ChoiceRow(stringResource(R.string.field_owner), owner, listOf<Pair<Int?, String>>(null to if (create) stringResource(R.string.element_owner_default) else stringResource(R.string.element_owner_nobody)) + lookup.users.map { it.id to it.username }) { owner = it }
                 PermissionsEditor(lookup, perms ?: existingV?.permissions ?: Permissions()) { perms = it }
             }
         }

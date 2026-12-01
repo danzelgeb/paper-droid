@@ -21,6 +21,8 @@ data class Prefs(
     val welcomeSeen: Boolean = false,
     val intentUpload: Boolean = false,
     val filterChips: List<FilterChip> = FilterChip.entries,
+    /** Version whose release notes were seen; null on a fresh install. */
+    val lastSeenVersion: String? = null,
 ) {
     val defaultSorting get() = Sorting(sortField, sortDescending)
 }
@@ -43,6 +45,7 @@ class AppSettings(context: Context) {
         intentUpload = sp.getBoolean("intent_upload", false),
         filterChips = sp.getString("filter_chips", null)?.split(',')?.mapNotNull { n -> FilterChip.entries.firstOrNull { it.name == n } }
             ?: FilterChip.entries,
+        lastSeenVersion = sp.getString("last_seen_version", null),
     )
 
     fun update(f: (Prefs) -> Prefs) {
@@ -58,6 +61,7 @@ class AppSettings(context: Context) {
             .putBoolean("welcome_seen", p.welcomeSeen)
             .putBoolean("intent_upload", p.intentUpload)
             .putString("filter_chips", p.filterChips.joinToString(",") { it.name })
+            .putString("last_seen_version", p.lastSeenVersion)
             .apply()
         _prefs.value = p
     }

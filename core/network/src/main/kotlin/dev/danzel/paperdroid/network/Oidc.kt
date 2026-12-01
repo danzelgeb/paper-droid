@@ -69,7 +69,7 @@ class OidcLogin(
     /** Steps 2–6: CSRF, scope, discovery, PKCE → URL to open in a browser tab. */
     suspend fun start(p: Provider, redirectUri: String): Pending = withContext(Dispatchers.IO) {
         call(paperless(Request.Builder().url(ServerUrl.web(base, "accounts/login"))).build()).close()
-        val csrf = jar.get(base, "csrftoken") ?: throw RequestError.InvalidResponse("Kein CSRF-Cookie erhalten")
+        val csrf = jar.get(base, "csrftoken") ?: throw RequestError.InvalidResponse("no CSRF cookie received")
 
         val redirectUrl = ServerUrl.web(base, "api/auth/headless/browser/v1/auth/provider/redirect").toString().trimEnd('/').toHttpUrl()
         val form = FormBody.Builder().add("provider", p.id).add("callback_url", base.toString()).add("process", "login").add("csrfmiddlewaretoken", csrf).build()
@@ -97,17 +97,17 @@ class OidcLogin(
 
     /** Steps 7–8: exchange code at the IdP, then get the Paperless API token. */
     suspend fun finish(pending: Pending, callback: String, redirectUri: String): Result = withContext(Dispatchers.IO) {
-        val cb = callback.replaceFirst(Regex("^[a-z-]+://"), "https://cb/").toHttpUrlOrNull() ?: return@withContext Result.Error("Ungültige Rückleitung")
+        val cb = callback.replaceFirst(Regex("^[a-z-]+://"), "https://cb/").toHttpUrlOrNull() ?: return@withContext Result.Error("invalid redirect")
         cb.queryParameter("error")?.let { return@withContext Result.Error(cb.queryParameter("error_description") ?: it) }
-        if (cb.queryParameter("state") != pending.state) return@withContext Result.Error("State stimmt nicht überein")
-        val code = cb.queryParameter("code") ?: return@withContext Result.Error("Kein Code erhalten")
+        if (cb.queryParameter("state") != pending.state) return@withContext Result.Error("state mismatch")
+        val code = cb.queryParameter("code") ?: return@withContext Result.Error("no code received")
 
         val form = FormBody.Builder().add("grant_type", "authorization_code").add("client_id", pending.provider.clientId)
             .add("code", code).add("redirect_uri", redirectUri).add("code_verifier", pending.verifier).build()
         val idToken = call(Request.Builder().url(pending.tokenEndpoint).post(form).build()).use { r ->
             val o = runCatching { json.parseToJsonElement(r.body.string()) as JsonObject }.getOrNull()
             o?.get("id_token")?.jsonPrimitive?.content
-                ?: return@withContext Result.Error(o?.get("error_description")?.jsonPrimitive?.content ?: o?.get("error")?.jsonPrimitive?.content ?: "Token-Tausch fehlgeschlagen (${r.code})")
+                ?: return@withContext Result.Error(o?.get("error_description")?.jsonPrimitive?.content ?: o?.get("error")?.jsonPrimitive?.content ?: "token exchange failed (${r.code})")
         }
 
         val body = buildJsonObject {
@@ -126,8 +126,8 @@ class OidcLogin(
         call(paperless(Request.Builder().url(url).post(buildJsonObject { put("code", code) }.toString().toRequestBody(PaperlessClient.JSON)))
             .header("x-session-token", sessionToken).build()).use { r ->
             when (r.code) {
-                400 -> { r.close(); Result.Error("Code ungültig") }
-                401 -> if (r.peekBody(4096).string().contains("mfa_authenticate")) parseAuth(r) else Result.Error("Sitzung abgelaufen – bitte erneut anmelden")
+                400 -> { r.close(); Result.Error("invalid code") }
+                401 -> if (r.peekBody(4096).string().contains("mfa_authenticate")) parseAuth(r) else Result.Error("session expired – please sign in again")
                 else -> parseAuth(r)
             }
         }
@@ -135,9 +135,9 @@ class OidcLogin(
 
     private fun parseAuth(r: Response): Result {
         val text = r.body.string()
-        val o = runCatching { json.parseToJsonElement(text) as JsonObject }.getOrNull() ?: return Result.Error("Ungültige Antwort (${r.code})")
+        val o = runCatching { json.parseToJsonElement(text) as JsonObject }.getOrNull() ?: return Result.Error("invalid response (${r.code})")
         val meta = o["meta"] as? JsonObject
-        if (r.isSuccessful) return meta?.get("access_token")?.jsonPrimitive?.content?.let { Result.Token(it) } ?: Result.Error("Kein Token erhalten")
+        if (r.isSuccessful) return meta?.get("access_token")?.jsonPrimitive?.content?.let { Result.Token(it) } ?: Result.Error("no token received")
         if (r.code == 401) {
             val pending = ((o["data"] as? JsonObject)?.get("flows") as? JsonArray)?.any {
                 (it as? JsonObject)?.get("id")?.jsonPrimitive?.content == "mfa_authenticate" && (it["is_pending"]?.jsonPrimitive?.content == "true")
@@ -146,7 +146,7 @@ class OidcLogin(
             if (pending && st != null) return Result.MfaRequired(st)
         }
         val err = ((o["errors"] as? JsonArray)?.firstOrNull() as? JsonObject)?.get("message")?.jsonPrimitive?.content
-        return Result.Error(err ?: "Anmeldung fehlgeschlagen (${r.code})")
+        return Result.Error(err ?: "sign-in failed (${r.code})")
     }
 
 }

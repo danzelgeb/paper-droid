@@ -1,5 +1,7 @@
 package dev.danzel.paperdroid.ui.login
 
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -154,9 +156,9 @@ class LoginViewModel(private val c: AppContainer, private val reauthId: String?)
         val url = when (val r = ServerUrl.derive(urlInput, if (https) "https" else "http")) {
             is ServerUrl.Result.Ok -> r.url
             ServerUrl.Result.Empty -> return UrlState.Empty
-            ServerUrl.Result.InvalidScheme -> return UrlState.Error("Ungültiges Schema (nur http/https)")
-            ServerUrl.Result.EmptyHost -> return UrlState.Error("Kein Host angegeben")
-            ServerUrl.Result.Invalid -> return UrlState.Error("Ungültige URL")
+            ServerUrl.Result.InvalidScheme -> return UrlState.Error(str(R.string.login_invalid_scheme))
+            ServerUrl.Result.EmptyHost -> return UrlState.Error(str(R.string.login_no_host))
+            ServerUrl.Result.Invalid -> return UrlState.Error(str(R.string.login_invalid_url))
         }
         return when (val p = c.login.probe(url, headerPairs(), http())) {
             is LoginService.ProbeResult.Ok -> {
@@ -164,20 +166,20 @@ class LoginViewModel(private val c: AppContainer, private val reauthId: String?)
                 oidcProviders = OidcLogin(url, headerPairs(), http()).providers()
                 UrlState.Valid(url, p.apiVersion)
             }
-            LoginService.ProbeResult.TooOld -> UrlState.Error("Server zu alt – Paperless-ngx ≥ 1.14.1 nötig")
+            LoginService.ProbeResult.TooOld -> UrlState.Error(str(R.string.login_too_old))
             is LoginService.ProbeResult.Status -> UrlState.Error(
-                "Unerwartete Antwort (HTTP ${p.code})" + (p.detail?.let { ": $it" } ?: ""),
+                str(R.string.login_unexpected, p.code) + (p.detail?.let { ": $it" } ?: ""),
                 when (p.code) {
-                    400 -> "Ein 400 kann auf ein fehlendes/ungültiges Client-Zertifikat hindeuten (unter „Erweiterte Optionen“ importieren)."
-                    401, 403 -> "Evtl. blockiert ein Reverse-Proxy – eigene Header unter „Erweitert“ setzen."
+                    400 -> str(R.string.login_hint_400)
+                    401, 403 -> str(R.string.login_hint_proxy)
                     else -> null
                 },
             )
             is LoginService.ProbeResult.Transport -> UrlState.Error(
                 describe(p.error),
                 when {
-                    p.error.kind == TransportKind.TLS -> "Selbst signierte Zertifikate müssen im Android-Zertifikatsspeicher installiert sein. Verlangt der Server ein Client-Zertifikat: unter „Erweiterte Optionen“ importieren."
-                    ServerUrl.isLocal(url) && p.error.kind != TransportKind.HOST_NOT_FOUND -> "Lokale Adresse – ist das Gerät im selben Netz?"
+                    p.error.kind == TransportKind.TLS -> str(R.string.login_hint_tls)
+                    ServerUrl.isLocal(url) && p.error.kind != TransportKind.HOST_NOT_FOUND -> str(R.string.login_hint_local)
                     else -> null
                 },
             )
@@ -194,18 +196,18 @@ class LoginViewModel(private val c: AppContainer, private val reauthId: String?)
                     AuthMethod.PASSWORD -> when (val r = c.login.passwordLogin(st.url, headerPairs(), st.apiVersion, username.trim(), password, totp.takeIf { mfaRequired }, http())) {
                         is LoginService.TokenResult.Ok -> r.token
                         LoginService.TokenResult.MfaRequired -> {
-                            if (mfaRequired) error = "Code ungültig"
+                            if (mfaRequired) error = str(R.string.login_code_invalid)
                             mfaRequired = true
                             return@launch
                         }
-                        is LoginService.TokenResult.InvalidCredentials -> { error = "Ungültige Anmeldedaten" + (r.detail?.let { "\n$it" } ?: ""); return@launch }
+                        is LoginService.TokenResult.InvalidCredentials -> { error = str(R.string.login_invalid_credentials) + (r.detail?.let { "\n$it" } ?: ""); return@launch }
                         is LoginService.TokenResult.Failed -> {
-                            error = "Anmeldung fehlgeschlagen (HTTP ${r.code})" + (r.detail?.let { ": $it" } ?: "") +
-                                if (r.code == 403) "\nIst Auto-Login aktiv? Dann „Ohne Anmeldung“ wählen." else ""
+                            error = str(R.string.login_failed_http, r.code) + (r.detail?.let { ": $it" } ?: "") +
+                                if (r.code == 403) "\n" + str(R.string.login_hint_autologin) else ""
                             return@launch
                         }
                     }
-                    AuthMethod.TOKEN -> token.trim().ifEmpty { error = "Token fehlt"; return@launch }
+                    AuthMethod.TOKEN -> token.trim().ifEmpty { error = str(R.string.login_token_missing); return@launch }
                     AuthMethod.NONE -> null
                     AuthMethod.OIDC -> error("OIDC handled separately")
                 }
@@ -225,10 +227,10 @@ class LoginViewModel(private val c: AppContainer, private val reauthId: String?)
         val ui = try {
             PaperlessApi(client).uiSettings()
         } catch (e: RequestError.Forbidden) {
-            error = "Dem Benutzer fehlt die Berechtigung „UI Settings: View“."
+            error = str(R.string.login_missing_ui_perm)
             return
         } catch (e: RequestError.Unauthorized) {
-            error = if (m == AuthMethod.NONE) "Server verlangt eine Anmeldung" else "Token ungültig"
+            error = if (m == AuthMethod.NONE) str(R.string.login_auth_required) else str(R.string.login_token_invalid)
             return
         }
         val existing = reauthId?.let { id -> c.connections.connections.value?.firstOrNull { it.id == id } }
@@ -244,9 +246,13 @@ class LoginViewModel(private val c: AppContainer, private val reauthId: String?)
             apiVersion = versions.api,
             backendVersion = versions.backend,
             defaultUploadTags = existing?.defaultUploadTags ?: emptyList(),
+            offlineMode = existing?.offlineMode ?: dev.danzel.paperdroid.data.OfflineMode.RECENT,
+            syncOverCellular = existing?.syncOverCellular ?: false,
         )
         c.connections.save(conn, tok)
         c.sessions.drop(conn.id)
+        // new servers get an immediate, unthrottled first sync (spec 02 §5.2)
+        c.sync.request(dev.danzel.paperdroid.data.sync.SyncTrigger.NEW_SERVER, setOf(conn.id))
         done = true
     }
 

@@ -20,7 +20,11 @@ object Thumbnails {
         val http = session.http.newBuilder().addInterceptor(Interceptor { chain ->
             val b = chain.request().newBuilder()
             headers.forEach { (k, v) -> b.header(k, v) }
-            chain.proceed(b.build())
+            chain.proceed(b.build()).also { r ->
+                r.body.contentLength().takeIf { it > 0 }?.let {
+                    ctx.applicationContext.let { a -> (a as dev.danzel.paperdroid.PaperDroidApp).container.transferStats.onBytes(dev.danzel.paperdroid.network.TransferCategory.THUMBNAILS, it) }
+                }
+            }
         }).build()
         val d = disk ?: DiskCache.Builder().directory(ctx.cacheDir.resolve("thumbs")).maxSizeBytes(200L * 1024 * 1024).build().also { disk = it }
         ImageLoader.Builder(ctx)

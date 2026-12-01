@@ -12,6 +12,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 enum class AuthMethod { PASSWORD, TOKEN, NONE, OIDC }
 
+/** Offline browsing mode per server (spec 01 §8.2). */
+enum class OfflineMode { RECENT, LIBRARY }
+
 @Serializable
 data class Header(val key: String, val value: String)
 
@@ -28,6 +31,8 @@ data class Connection(
     val apiVersion: Int?,
     val backendVersion: Version?,
     val defaultUploadTags: List<Int>,
+    val offlineMode: OfflineMode = OfflineMode.RECENT,
+    val syncOverCellular: Boolean = false,
 ) {
     val displayName: String get() = friendlyName ?: url.host
     val label: String get() = user?.let { "${it.username}@${url.host}" } ?: url.host
@@ -44,6 +49,8 @@ data class Connection(
         apiVersion = apiVersion,
         backendVersion = backendVersion?.toString(),
         defaultUploadTagsJson = PaperlessJson.encodeToString(ListSerializer(Int.serializer()), defaultUploadTags),
+        offlineMode = offlineMode.name,
+        syncOverCellular = syncOverCellular,
     )
 
     companion object {
@@ -59,6 +66,8 @@ data class Connection(
             apiVersion = e.apiVersion,
             backendVersion = Version.parse(e.backendVersion),
             defaultUploadTags = runCatching { PaperlessJson.decodeFromString(ListSerializer(Int.serializer()), e.defaultUploadTagsJson) }.getOrDefault(emptyList()),
+            offlineMode = runCatching { OfflineMode.valueOf(e.offlineMode) }.getOrDefault(OfflineMode.RECENT),
+            syncOverCellular = e.syncOverCellular,
         )
     }
 }

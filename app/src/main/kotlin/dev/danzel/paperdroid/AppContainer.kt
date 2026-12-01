@@ -15,7 +15,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.stateIn
 import java.io.File
 
@@ -30,7 +33,12 @@ class AppContainer(val app: Application) {
     val contentRoot = File(app.filesDir, "content")
     val settings = AppSettings(app)
     val connections = ConnectionManager(app, db, secrets, contentRoot, scope)
-    val sessions = SessionRegistry(db, connections, secrets, identities, baseHttp, contentRoot, network, scope)
+    val transferStats = dev.danzel.paperdroid.data.TransferStats(app, scope)
+    val sessions = SessionRegistry(db, connections, secrets, identities, baseHttp, contentRoot, network, scope, transferStats)
+    val sync = dev.danzel.paperdroid.data.sync.SyncEngine(db, connections, sessions, secrets, network, contentRoot, scope) {
+        val p = settings.prefs.value
+        dev.danzel.paperdroid.model.FilterState(sorting = p.defaultSorting, searchMode = p.searchMode)
+    }
     val login = LoginService(baseHttp)
     val messages = Messages()
     val appLock = AppLock(settings)
@@ -49,6 +57,19 @@ class AppContainer(val app: Application) {
 
     val activeSession: StateFlow<ServerSession?> =
         connections.active.map { it?.let(sessions::get) }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Sync triggers (spec 02 §5.3): foreground, server switch, regained connectivity. */
+    fun startSync() {
+        androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onStart(owner: androidx.lifecycle.LifecycleOwner) { sync.request(dev.danzel.paperdroid.data.sync.SyncTrigger.FOREGROUND) }
+        })
+        scope.launch {
+            connections.activeId.drop(1).distinctUntilChanged().collect { id ->
+                if (id != null) sync.request(dev.danzel.paperdroid.data.sync.SyncTrigger.SERVER_SWITCH, setOf(id))
+            }
+        }
+        scope.launch { network.changes.drop(1).collect { sync.request(dev.danzel.paperdroid.data.sync.SyncTrigger.NETWORK) } }
+    }
 }
 
 sealed interface FilterCommand {

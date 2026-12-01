@@ -1,5 +1,7 @@
 package dev.danzel.paperdroid.ui.upload
 
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import androidx.compose.animation.AnimatedVisibility
@@ -102,9 +104,9 @@ fun UploadScreen(
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(if (items.size > 1) "Hochladen (${vm.index + 1} / ${items.size})" else "Hochladen") },
-            navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.Default.Close, "Abbrechen") } },
-            actions = { if (items.size > 1) TextButton(onClick = vm::skip, enabled = !vm.busy) { Text("Überspringen") } },
+            title = { Text(if (items.size > 1) stringResource(R.string.upload_title_n, vm.index + 1, items.size) else stringResource(R.string.upload_title)) },
+            navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.Default.Close, stringResource(R.string.action_cancel)) } },
+            actions = { if (items.size > 1) TextButton(onClick = vm::skip, enabled = !vm.busy) { Text(stringResource(R.string.action_skip)) } },
         )
     }) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
@@ -118,44 +120,44 @@ fun UploadScreen(
                 }
                 if (servers.size > 1) ServerSelector(servers, conn, onSelectServer)
                 if (conn.needsAuth) ListItem(
-                    headlineContent = { Text("Login abgelaufen") },
-                    supportingContent = { Text("Melde dich bei ${conn.displayName} neu an, um hochzuladen.") },
-                    trailingContent = { TextButton(onClick = { onReauth(conn.id) }) { Text("Neu anmelden") } },
+                    headlineContent = { Text(stringResource(R.string.docs_login_expired)) },
+                    supportingContent = { Text(stringResource(R.string.upload_reauth_hint, conn.displayName)) },
+                    trailingContent = { TextButton(onClick = { onReauth(conn.id) }) { Text(stringResource(R.string.docs_sign_in_again)) } },
                     colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.errorContainer),
                     modifier = Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)),
                 )
                 OutlinedTextField(
-                    f.title, { vm.form = f.copy(title = it) }, label = { Text("Titel (optional)") },
-                    placeholder = { Text("Server leitet ihn vom Dateinamen ab") }, singleLine = true,
+                    f.title, { vm.form = f.copy(title = it) }, label = { Text(stringResource(R.string.upload_title_optional)) },
+                    placeholder = { Text(stringResource(R.string.upload_title_hint)) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 )
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Dateinamen als Titel verwenden", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.upload_filename_title), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Switch(vm.useFileName, vm::toggleUseFileName)
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 @Composable fun row(label: String, value: String?, field: UField) =
                     ListItem(overlineContent = { Text(label) }, headlineContent = { Text(value ?: "–") }, modifier = Modifier.clickable { editing = field })
-                row("Korrespondent", f.correspondent?.let { lookup.correspondentMap[it]?.name }, UField.CORRESPONDENT)
-                row("Dokumenttyp", f.documentType?.let { lookup.documentTypeMap[it]?.name }, UField.DOCUMENT_TYPE)
-                row("Speicherpfad", f.storagePath?.let { lookup.storagePathMap[it]?.name }, UField.STORAGE_PATH)
+                row(stringResource(R.string.field_correspondent), f.correspondent?.let { lookup.correspondentMap[it]?.name }, UField.CORRESPONDENT)
+                row(stringResource(R.string.field_document_type), f.documentType?.let { lookup.documentTypeMap[it]?.name }, UField.DOCUMENT_TYPE)
+                row(stringResource(R.string.field_storage_path), f.storagePath?.let { lookup.storagePathMap[it]?.name }, UField.STORAGE_PATH)
                 ListItem(
-                    overlineContent = { Text("Tags") },
+                    overlineContent = { Text(stringResource(R.string.kind_tags)) },
                     headlineContent = {
                         val tags = f.tags.mapNotNull { lookup.tagMap[it] }
                         if (tags.isEmpty()) Text("–") else FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { tags.forEach { TagChip(it) } }
                     },
                     modifier = Modifier.clickable { editing = UField.TAGS },
                 )
-                row("Erstellt am", f.created?.display(), UField.CREATED)
+                row(stringResource(R.string.field_created), f.created?.display(), UField.CREATED)
                 row("ASN", f.asn?.toString(), UField.ASN)
                 if (vm.features.customFieldsOnCreate && lookup.customFields.isNotEmpty())
-                    row("Custom Fields", f.customFields.takeIf { it.isNotEmpty() }?.joinToString { lookup.customFieldMap[it.field]?.name ?: "#${it.field}" }, UField.CUSTOM_FIELDS)
-                row("Eigentümer", when (val o = f.owner) { Owner.Unset -> "Server-Standard"; Owner.None -> "Niemand"; is Owner.User -> lookup.userName(o.id) }, UField.OWNER)
+                    row(stringResource(R.string.kind_custom_fields), f.customFields.takeIf { it.isNotEmpty() }?.joinToString { lookup.customFieldMap[it.field]?.name ?: "#${it.field}" }, UField.CUSTOM_FIELDS)
+                row(stringResource(R.string.field_owner), when (val o = f.owner) { Owner.Unset -> stringResource(R.string.element_owner_default); Owner.None -> stringResource(R.string.element_owner_nobody); is Owner.User -> lookup.userName(o.id) }, UField.OWNER)
                 vm.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
             }
             Button(onClick = vm::upload, enabled = !vm.busy && !conn.needsAuth, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp).height(52.dp)) {
-                if (vm.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Hochladen")
+                if (vm.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.upload_title))
             }
             AnimatedVisibility(vm.success, Modifier.align(Alignment.Center), enter = fadeIn(), exit = fadeOut()) {
                 Column(
@@ -163,7 +165,7 @@ fun UploadScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(Icons.Default.CheckCircle, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text("Hochgeladen – wird verarbeitet", Modifier.padding(top = 8.dp))
+                    Text(stringResource(R.string.upload_done), Modifier.padding(top = 8.dp))
                 }
             }
         }
@@ -171,33 +173,33 @@ fun UploadScreen(
 
     val close = { editing = null }
     when (editing) {
-        UField.CORRESPONDENT -> EditSheet("Korrespondent", close, null) {
+        UField.CORRESPONDENT -> EditSheet(stringResource(R.string.field_correspondent), close, null) {
             ElementPicker(lookup.correspondents.map { it.id to it.name }, f.correspondent, emptyList(), { vm.form = vm.form.copy(correspondent = it); close() },
                 { runCatching { session.quickCreate(PickKind.CORRESPONDENT, it) }.getOrNull() })
         }
-        UField.DOCUMENT_TYPE -> EditSheet("Dokumenttyp", close, null) {
+        UField.DOCUMENT_TYPE -> EditSheet(stringResource(R.string.field_document_type), close, null) {
             ElementPicker(lookup.documentTypes.map { it.id to it.name }, f.documentType, emptyList(), { vm.form = vm.form.copy(documentType = it); close() },
                 { runCatching { session.quickCreate(PickKind.DOCUMENT_TYPE, it) }.getOrNull() })
         }
-        UField.STORAGE_PATH -> EditSheet("Speicherpfad", close, null) {
+        UField.STORAGE_PATH -> EditSheet(stringResource(R.string.field_storage_path), close, null) {
             ElementPicker(lookup.storagePaths.map { it.id to it.name }, f.storagePath, emptyList(), { vm.form = vm.form.copy(storagePath = it); close() },
                 { runCatching { session.quickCreate(PickKind.STORAGE_PATH, it) }.getOrNull() })
         }
-        UField.TAGS -> EditSheet("Tags", close, null) {
+        UField.TAGS -> EditSheet(stringResource(R.string.kind_tags), close, null) {
             TagsEditor(lookup, vm.form.tags, emptyList(), { vm.form = vm.form.copy(tags = it) }, { runCatching { session.quickCreateTag(it) }.getOrNull() })
         }
-        UField.CREATED -> EditSheet("Erstellt am", close, null) { DateEditor(vm.form.created, emptyList()) { vm.form = vm.form.copy(created = it) } }
+        UField.CREATED -> EditSheet(stringResource(R.string.field_created), close, null) { DateEditor(vm.form.created, emptyList()) { vm.form = vm.form.copy(created = it) } }
         UField.ASN -> EditSheet("ASN", close, null) {
             AsnEditor(vm.form.asn, { vm.form = vm.form.copy(asn = it) }, vm::nextAsn, { n -> runCatching { session.documentByAsn(n) }.getOrNull()?.let { it.id to it.title } })
         }
-        UField.CUSTOM_FIELDS -> EditSheet("Custom Fields", close, null) {
+        UField.CUSTOM_FIELDS -> EditSheet(stringResource(R.string.kind_custom_fields), close, null) {
             CustomFieldsEditor(lookup, vm.form.customFields, { vm.form = vm.form.copy(customFields = it) }, session::searchDocuments, null)
         }
-        UField.OWNER -> EditSheet("Eigentümer", close, null) {
+        UField.OWNER -> EditSheet(stringResource(R.string.field_owner), close, null) {
             ElementPicker(lookup.users.map { it.id to it.username }, (vm.form.owner as? Owner.User)?.id, emptyList(),
-                { vm.form = vm.form.copy(owner = Owner.of(it)); close() }, null, noneLabel = "Niemand")
+                { vm.form = vm.form.copy(owner = Owner.of(it)); close() }, null, noneLabel = stringResource(R.string.element_owner_nobody))
         }
-        UField.PERMISSIONS -> EditSheet("Berechtigungen", close, null) {
+        UField.PERMISSIONS -> EditSheet(stringResource(R.string.settings_permissions), close, null) {
             PermissionsEditor(lookup, vm.form.permissions ?: Permissions()) { vm.form = vm.form.copy(permissions = it) }
         }
         null -> Unit
@@ -237,7 +239,7 @@ private fun ServerSelector(servers: List<Connection>, current: Connection, onSel
     var open by remember { mutableStateOf(false) }
     Box(Modifier.padding(horizontal = 16.dp)) {
         ListItem(
-            overlineContent = { Text("Server") },
+            overlineContent = { Text(stringResource(R.string.settings_server)) },
             headlineContent = { Text(current.displayName) },
             supportingContent = { Text(current.label) },
             modifier = Modifier.clickable { open = true },

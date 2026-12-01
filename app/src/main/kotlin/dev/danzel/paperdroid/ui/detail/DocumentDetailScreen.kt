@@ -1,5 +1,8 @@
 package dev.danzel.paperdroid.ui.detail
 
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -158,30 +163,36 @@ fun DocumentDetailScreen(
         sheetPeekHeight = 132.dp,
         topBar = {
             if (searchOpen) TopAppBar(
-                navigationIcon = { IconButton(onClick = { searchOpen = false; hits = emptyList(); query = "" }) { Icon(Icons.Default.Close, "Suche schließen") } },
+                navigationIcon = { IconButton(onClick = { searchOpen = false; hits = emptyList(); query = "" }) { Icon(Icons.Default.Close, stringResource(R.string.detail_close_search)) } },
                 title = {
-                    TextField(query, { query = it }, singleLine = true, placeholder = { Text("Im Dokument suchen") }, modifier = Modifier.fillMaxWidth())
+                    TextField(query, { query = it }, singleLine = true, placeholder = { Text(stringResource(R.string.detail_search_in_doc)) }, modifier = Modifier.fillMaxWidth())
                 },
                 actions = {
                     if (hits.isNotEmpty()) Text("${hitIndex + 1}/${hits.size}", style = MaterialTheme.typography.labelMedium)
-                    IconButton(enabled = hits.isNotEmpty(), onClick = { hitIndex = (hitIndex - 1 + hits.size) % hits.size }) { Icon(Icons.Default.KeyboardArrowUp, "Vorheriger") }
-                    IconButton(enabled = hits.isNotEmpty(), onClick = { hitIndex = (hitIndex + 1) % hits.size }) { Icon(Icons.Default.KeyboardArrowDown, "Nächster") }
+                    IconButton(enabled = hits.isNotEmpty(), onClick = { hitIndex = (hitIndex - 1 + hits.size) % hits.size }) { Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.action_previous)) }
+                    IconButton(enabled = hits.isNotEmpty(), onClick = { hitIndex = (hitIndex + 1) % hits.size }) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.action_next_hit)) }
                 },
             ) else TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Icon(if (isPane) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(if (isPane) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
                 title = { Text(d?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
-                    if (pdf?.canSearch == true) IconButton(onClick = { searchOpen = true }) { Icon(Icons.Default.Search, "Suchen") }
+                    if (pdf?.canSearch == true) IconButton(onClick = { searchOpen = true }) { Icon(Icons.Default.Search, stringResource(R.string.action_search)) }
                     if (d != null) ShareMenu(d, onShare = { o -> scope.launch { share(o) } }, onLinks = { extra = Extra.SHARE_LINKS })
                     var menu by remember { mutableStateOf(false) }
                     Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Mehr") }
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
                         DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem({ Text("Aktualisieren") }, { menu = false; vm.refresh() }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
-                            DropdownMenuItem({ Text("Notizen") }, { menu = false; extra = Extra.NOTES }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.Notes, null) })
-                            DropdownMenuItem({ Text("Metadaten") }, { menu = false; extra = Extra.METADATA }, leadingIcon = { Icon(Icons.Default.Info, null) })
-                            if (!d?.duplicateDocuments.isNullOrEmpty()) DropdownMenuItem({ Text("Duplikate (${d!!.duplicateDocuments!!.size})") }, { menu = false; extra = Extra.DUPLICATES }, leadingIcon = { Icon(Icons.Default.FileCopy, null) })
-                            if (access?.canDelete == true) DropdownMenuItem({ Text("Löschen", color = MaterialTheme.colorScheme.error) }, {
+                            DropdownMenuItem({ Text(stringResource(R.string.action_refresh)) }, { menu = false; vm.refresh() }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
+                            DropdownMenuItem({ Text(stringResource(R.string.field_notes)) }, { menu = false; extra = Extra.NOTES }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.Notes, null) })
+                            DropdownMenuItem({ Text(stringResource(R.string.detail_metadata)) }, { menu = false; extra = Extra.METADATA }, leadingIcon = { Icon(Icons.Default.Info, null) })
+                            val kept by vm.kept.collectAsStateWithLifecycle()
+                            DropdownMenuItem(
+                                { Text(androidx.compose.ui.res.stringResource(if (kept) dev.danzel.paperdroid.R.string.docs_unkeep_offline else dev.danzel.paperdroid.R.string.docs_keep_offline)) },
+                                { menu = false; vm.toggleKeep() },
+                                leadingIcon = { Icon(if (kept) Icons.Default.CloudDone else Icons.Default.CloudDownload, null) },
+                            )
+                            if (!d?.duplicateDocuments.isNullOrEmpty()) DropdownMenuItem({ Text(stringResource(R.string.detail_duplicates_n, d!!.duplicateDocuments!!.size)) }, { menu = false; extra = Extra.DUPLICATES }, leadingIcon = { Icon(Icons.Default.FileCopy, null) })
+                            if (access?.canDelete == true) DropdownMenuItem({ Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }, {
                                 menu = false; if (prefs.confirmDelete) confirmDelete = true else vm.delete()
                             }, leadingIcon = { Icon(Icons.Default.Delete, null) })
                         }
@@ -191,22 +202,22 @@ fun DocumentDetailScreen(
         },
         sheetContent = {
             if (d != null) MetadataPanel(d, lookup, access?.readOnlyReason, vm.notes.collectAsStateWithLifecycle().value?.size ?: d.notesCount,
-                onEdit = { f -> if (access?.canChange == true) editing = f else c.messages.show(access?.readOnlyReason ?: "Nur lesend") },
+                onEdit = { f -> if (access?.canChange == true) editing = f else c.messages.show(access?.readOnlyReason ?: str(R.string.detail_read_only)) },
                 onNotes = { extra = Extra.NOTES })
         },
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             when {
-                missing -> Text("Dokument nicht gefunden oder kein Zugriff", Modifier.align(Alignment.Center))
+                missing -> Text(stringResource(R.string.detail_not_found), Modifier.align(Alignment.Center))
                 else -> when (val fs = fileState) {
                     FileState.Idle, is FileState.Loading -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                         val p = progress
                         if (p != null) LinearProgressIndicator(progress = { p }, modifier = Modifier.width(200.dp)) else CircularProgressIndicator()
-                        Text("Lade Dokument …", Modifier.padding(top = 8.dp))
+                        Text(stringResource(R.string.detail_loading), Modifier.padding(top = 8.dp))
                     }
                     is FileState.Failed -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(fs.message, color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = vm::retryFile) { Text("Erneut versuchen") }
+                        TextButton(onClick = vm::retryFile) { Text(stringResource(R.string.action_try_again)) }
                     }
                     is FileState.Ready -> when {
                         fs.mime == "application/pdf" && pdf != null -> {
@@ -216,9 +227,9 @@ fun DocumentDetailScreen(
                         fs.mime == "application/pdf" -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                         fs.mime?.startsWith("image/") == true -> AsyncImage(fs.file, d?.title, Modifier.fillMaxSize().padding(bottom = 132.dp))
                         else -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Keine Vorschau für ${fs.mime ?: "diese Datei"}")
+                            Text(stringResource(R.string.detail_no_preview, fs.mime ?: "?"))
                             Button(onClick = { d?.let { Sharing.openWith(ctx, fs.file, ExportFileName.build(it, null, fs.mime), fs.mime) } }) {
-                                Icon(Icons.AutoMirrored.Filled.OpenInNew, null); Spacer(Modifier.width(6.dp)); Text("Mit App öffnen")
+                                Icon(Icons.AutoMirrored.Filled.OpenInNew, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.detail_open_with))
                             }
                         }
                     }
@@ -246,10 +257,10 @@ fun DocumentDetailScreen(
     }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text("Dokument löschen?") },
-        text = { Text("Das Dokument wird in den Papierkorb verschoben.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete() }) { Text("Löschen", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Abbrechen") } },
+        title = { Text(stringResource(R.string.docs_delete_title)) },
+        text = { Text(stringResource(R.string.detail_delete_text)) },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete() }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -268,12 +279,12 @@ private fun PageIndicator(index: Int, count: Int, busy: Boolean, modifier: Modif
 private fun ShareMenu(d: Document, onShare: (original: Boolean) -> Unit, onLinks: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Default.Share, "Teilen") }
+        IconButton(onClick = { open = true }) { Icon(Icons.Default.Share, stringResource(R.string.action_share)) }
         DropdownMenu(open, { open = false }) {
-            if (d.hasArchive) DropdownMenuItem({ Text("Archiv-PDF teilen") }, { open = false; onShare(false) })
-            DropdownMenuItem({ Text("Original teilen") }, { open = false; onShare(true) })
+            if (d.hasArchive) DropdownMenuItem({ Text(stringResource(R.string.detail_share_archive)) }, { open = false; onShare(false) })
+            DropdownMenuItem({ Text(stringResource(R.string.detail_share_original)) }, { open = false; onShare(true) })
             HorizontalDivider()
-            DropdownMenuItem({ Text("Share-Links") }, { open = false; onLinks() }, leadingIcon = { Icon(Icons.Default.Link, null) })
+            DropdownMenuItem({ Text(stringResource(R.string.detail_share_links)) }, { open = false; onLinks() }, leadingIcon = { Icon(Icons.Default.Link, null) })
         }
     }
 }
@@ -282,14 +293,14 @@ private fun ShareMenu(d: Document, onShare: (original: Boolean) -> Unit, onLinks
 @Composable
 private fun MetadataPanel(d: Document, lookup: Lookup, readOnly: String?, notesCount: Int, onEdit: (EditField) -> Unit, onNotes: () -> Unit) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-        Text(d.title.ifBlank { "(ohne Titel)" }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        Text(d.title.ifBlank { stringResource(R.string.doc_untitled) }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clickable { onEdit(EditField.TITLE) }.padding(horizontal = 16.dp).fillMaxWidth())
         val tags = d.tags.mapNotNull { lookup.tagMap[it] }
         FlowRow(
             Modifier.clickable { onEdit(EditField.TAGS) }.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (tags.isEmpty()) Text("Keine Tags", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (tags.isEmpty()) Text(stringResource(R.string.filter_no_tags), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             tags.forEach { TagChip(it) }
         }
         readOnly?.let {
@@ -301,16 +312,16 @@ private fun MetadataPanel(d: Document, lookup: Lookup, readOnly: String?, notesC
         @Composable fun field(label: String, value: String?, f: EditField) = ListItem(
             overlineContent = { Text(label) }, headlineContent = { Text(value ?: "–") }, modifier = Modifier.clickable { onEdit(f) },
         )
-        field("Erstellt", d.created?.display(), EditField.CREATED)
-        field("Korrespondent", d.correspondent?.let { lookup.correspondentMap[it]?.name ?: "#$it" }, EditField.CORRESPONDENT)
-        field("Dokumenttyp", d.documentType?.let { lookup.documentTypeMap[it]?.name ?: "#$it" }, EditField.DOCUMENT_TYPE)
-        field("Speicherpfad", d.storagePath?.let { lookup.storagePathMap[it]?.name ?: "#$it" }, EditField.STORAGE_PATH)
+        field(stringResource(R.string.field_created_short), d.created?.display(), EditField.CREATED)
+        field(stringResource(R.string.field_correspondent), d.correspondent?.let { lookup.correspondentMap[it]?.name ?: "#$it" }, EditField.CORRESPONDENT)
+        field(stringResource(R.string.field_document_type), d.documentType?.let { lookup.documentTypeMap[it]?.name ?: "#$it" }, EditField.DOCUMENT_TYPE)
+        field(stringResource(R.string.field_storage_path), d.storagePath?.let { lookup.storagePathMap[it]?.name ?: "#$it" }, EditField.STORAGE_PATH)
         field("ASN", d.asn?.toString(), EditField.ASN)
-        field("Eigentümer", d.owner?.let { lookup.userName(it) } ?: "niemand", EditField.OWNER)
-        if (d.permissions != null) field("Berechtigungen", permissionsSummary(d.permissions!!, lookup), EditField.PERMISSIONS)
-        ListItem(overlineContent = { Text("Notizen") }, headlineContent = { Text("$notesCount") }, modifier = Modifier.clickable(onClick = onNotes))
+        field(stringResource(R.string.field_owner), d.owner?.let { lookup.userName(it) } ?: stringResource(R.string.detail_owner_nobody), EditField.OWNER)
+        if (d.permissions != null) field(stringResource(R.string.settings_permissions), permissionsSummary(d.permissions!!, lookup), EditField.PERMISSIONS)
+        ListItem(overlineContent = { Text(stringResource(R.string.field_notes)) }, headlineContent = { Text("$notesCount") }, modifier = Modifier.clickable(onClick = onNotes))
         HorizontalDivider()
-        Text("Custom Fields", style = MaterialTheme.typography.titleSmall, modifier = Modifier.clickable { onEdit(EditField.CUSTOM_FIELDS) }.padding(16.dp).fillMaxWidth())
+        Text(stringResource(R.string.kind_custom_fields), style = MaterialTheme.typography.titleSmall, modifier = Modifier.clickable { onEdit(EditField.CUSTOM_FIELDS) }.padding(16.dp).fillMaxWidth())
         d.customFields.forEach { cf ->
             val field = lookup.customFieldMap[cf.field]
             ListItem(overlineContent = { Text(field?.name ?: "#${cf.field}") }, headlineContent = { Text(displayValue(field, cf.value)) },
@@ -322,7 +333,7 @@ private fun MetadataPanel(d: Document, lookup: Lookup, readOnly: String?, notesC
 
 private fun permissionsSummary(p: Permissions, l: Lookup): String {
     fun names(u: List<Int>, g: List<Int>) = (u.map { l.userName(it) ?: "#$it" } + g.map { "👥 " + (l.groupMap[it]?.name ?: "#$it") }).joinToString().ifEmpty { "–" }
-    return "Ansehen: ${names(p.view.users, p.view.groups)}\nÄndern: ${names(p.change.users, p.change.groups)}"
+    return str(R.string.detail_perm_summary, names(p.view.users, p.view.groups), names(p.change.users, p.change.groups))
 }
 
 /** One edit sheet per field (spec 01 §4.2); Save PATCHes the whole document. */
@@ -333,33 +344,33 @@ private fun FieldSheet(f: EditField, d: Document, lookup: Lookup, vm: DocumentDe
     val sugg by vm.suggestions.collectAsStateWithLifecycle()
     val save: suspend () -> Boolean = { vm.save(draft, if (f == EditField.PERMISSIONS) perms else draft.permissions) }
     when (f) {
-        EditField.TITLE -> EditSheet("Titel", onDismiss, save, draft.title.isNotBlank()) { TitleEditor(draft.title) { draft = draft.copy(title = it) } }
-        EditField.TAGS -> EditSheet("Tags", onDismiss, save) {
+        EditField.TITLE -> EditSheet(stringResource(R.string.field_title), onDismiss, save, draft.title.isNotBlank()) { TitleEditor(draft.title) { draft = draft.copy(title = it) } }
+        EditField.TAGS -> EditSheet(stringResource(R.string.kind_tags), onDismiss, save) {
             TagsEditor(lookup, draft.tags, sugg?.tags.orEmpty(), { draft = draft.copy(tags = it) }, { name -> runCatching { session.quickCreateTag(name) }.getOrNull() })
         }
-        EditField.CORRESPONDENT -> EditSheet("Korrespondent", onDismiss, save) {
+        EditField.CORRESPONDENT -> EditSheet(stringResource(R.string.field_correspondent), onDismiss, save) {
             ElementPicker(lookup.correspondents.map { it.id to it.name }, draft.correspondent, sugg?.correspondents.orEmpty(), { draft = draft.copy(correspondent = it) },
                 { runCatching { session.quickCreate(PickKind.CORRESPONDENT, it) }.getOrNull() })
         }
-        EditField.DOCUMENT_TYPE -> EditSheet("Dokumenttyp", onDismiss, save) {
+        EditField.DOCUMENT_TYPE -> EditSheet(stringResource(R.string.field_document_type), onDismiss, save) {
             ElementPicker(lookup.documentTypes.map { it.id to it.name }, draft.documentType, sugg?.documentTypes.orEmpty(), { draft = draft.copy(documentType = it) },
                 { runCatching { session.quickCreate(PickKind.DOCUMENT_TYPE, it) }.getOrNull() })
         }
-        EditField.STORAGE_PATH -> EditSheet("Speicherpfad", onDismiss, save) {
+        EditField.STORAGE_PATH -> EditSheet(stringResource(R.string.field_storage_path), onDismiss, save) {
             ElementPicker(lookup.storagePaths.map { it.id to it.name }, draft.storagePath, sugg?.storagePaths.orEmpty(), { draft = draft.copy(storagePath = it) },
                 { runCatching { session.quickCreate(PickKind.STORAGE_PATH, it) }.getOrNull() })
         }
-        EditField.CREATED -> EditSheet("Erstellungsdatum", onDismiss, save) {
+        EditField.CREATED -> EditSheet(stringResource(R.string.field_created_date), onDismiss, save) {
             DateEditor(draft.created, sugg?.parsedDates.orEmpty()) { draft = draft.copy(created = it) }
         }
         EditField.ASN -> EditSheet("ASN", onDismiss, save) {
             AsnEditor(draft.asn, { draft = draft.copy(asn = it) }, vm::nextAsn, { n -> vm.asnOwner(n)?.let { it.id to it.title } }) { onDismiss(); onOpenDocument(it) }
         }
-        EditField.OWNER -> EditSheet("Eigentümer", onDismiss, save) {
-            ElementPicker(lookup.users.map { it.id to it.username }, draft.owner, emptyList(), { draft = draft.copy(owner = it) }, null, noneLabel = "Niemand")
+        EditField.OWNER -> EditSheet(stringResource(R.string.field_owner), onDismiss, save) {
+            ElementPicker(lookup.users.map { it.id to it.username }, draft.owner, emptyList(), { draft = draft.copy(owner = it) }, null, noneLabel = stringResource(R.string.element_owner_nobody))
         }
-        EditField.PERMISSIONS -> EditSheet("Berechtigungen", onDismiss, save) { PermissionsEditor(lookup, perms) { perms = it } }
-        EditField.CUSTOM_FIELDS -> EditSheet("Custom Fields", onDismiss, save) {
+        EditField.PERMISSIONS -> EditSheet(stringResource(R.string.settings_permissions), onDismiss, save) { PermissionsEditor(lookup, perms) { perms = it } }
+        EditField.CUSTOM_FIELDS -> EditSheet(stringResource(R.string.kind_custom_fields), onDismiss, save) {
             CustomFieldsEditor(lookup, draft.customFields, { draft = draft.copy(customFields = it) }, session::searchDocuments, d.id)
         }
     }

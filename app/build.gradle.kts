@@ -40,6 +40,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
+    // Per-app language in the system settings (Android 13+), generated from the values-* folders.
+    androidResources { generateLocaleConfig = true }
 }
 kotlin { jvmToolchain(17) }
 dependencies {
@@ -66,5 +68,6 @@ dependencies {
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
     implementation(libs.mlkit.barcode)
+    implementation(libs.work.runtime)
     testImplementation(libs.junit)
 }

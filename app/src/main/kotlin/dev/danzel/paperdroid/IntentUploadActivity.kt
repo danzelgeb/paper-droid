@@ -40,16 +40,16 @@ class IntentUploadActivity : Activity() {
             runOnUiThread {
                 result.fold(
                     onSuccess = { task ->
-                        Toast.makeText(this@IntentUploadActivity, "Upload erfolgreich", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@IntentUploadActivity, str(R.string.intent_upload_ok), Toast.LENGTH_SHORT).show()
                         setResult(RESULT_OK, Intent().putExtra("task_id", task))
                     },
                     onFailure = { e ->
                         val msg = when (e) {
-                            is IllegalArgumentException -> e.message ?: "Ungültige Parameter"
-                            is PaperlessApi.UploadTooLarge -> "Datei zu groß für den Server (HTTP 413)"
+                            is IllegalArgumentException -> e.message ?: "Invalid parameters"
+                            is PaperlessApi.UploadTooLarge -> "File too large for the server (HTTP 413)"
                             else -> describe(e)
                         }
-                        Toast.makeText(this@IntentUploadActivity, "Upload fehlgeschlagen: $msg", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@IntentUploadActivity, str(R.string.intent_upload_failed, msg), Toast.LENGTH_LONG).show()
                         setResult(RESULT_CANCELED, Intent().putExtra("error", msg))
                     },
                 )
@@ -64,11 +64,11 @@ class IntentUploadActivity : Activity() {
 
     private suspend fun upload(intent: Intent): String {
         val c = container
-        require(c.settings.prefs.value.intentUpload) { "Upload per Intent ist in den Einstellungen deaktiviert" }
-        val uri = requireNotNull(intent.stream()) { "Keine Datei übergeben" }
+        require(c.settings.prefs.value.intentUpload) { "Upload via intent is disabled in the settings" }
+        val uri = requireNotNull(intent.stream()) { "No file given" }
         val conns = c.connections.connections.first { it != null }.orEmpty()
         val conn = pickServer(conns, intent.getStringExtra("server"))
-        require(!conn.needsAuth) { "Login abgelaufen, in der App neu anmelden" }
+        require(!conn.needsAuth) { "Login expired, sign in again in the app" }
         val session = c.sessions.get(conn)
         runCatching { session.refreshElements() }
         val lookup = session.lookup().first()
@@ -78,8 +78,8 @@ class IntentUploadActivity : Activity() {
             UploadRequest(
                 fileName = item.name, mimeType = item.mime, body = ContentUriBody(contentResolver, item),
                 title = intent.getStringExtra("title")?.trim()?.ifEmpty { null },
-                documentType = intent.getStringExtra("document_type")?.let { resolve(it, lookup.documentTypes.map { d -> d.id to d.name }, "Dokumenttyp") },
-                correspondent = intent.getStringExtra("correspondent")?.let { resolve(it, lookup.correspondents.map { d -> d.id to d.name }, "Korrespondent") },
+                documentType = intent.getStringExtra("document_type")?.let { resolve(it, lookup.documentTypes.map { d -> d.id to d.name }, "Document type") },
+                correspondent = intent.getStringExtra("correspondent")?.let { resolve(it, lookup.correspondents.map { d -> d.id to d.name }, "Correspondent") },
                 tags = intent.getStringExtra("tags")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
                     ?.map { resolve(it, lookup.tags.map { t -> t.id to t.name }, "Tag") }.orEmpty(),
             )
@@ -88,13 +88,13 @@ class IntentUploadActivity : Activity() {
     }
 
     private fun pickServer(conns: List<Connection>, query: String?): Connection {
-        require(conns.isNotEmpty()) { "Nicht angemeldet – zuerst in der App anmelden" }
+        require(conns.isNotEmpty()) { "Not signed in – sign in in the app first" }
         if (query.isNullOrBlank()) return container.connections.active.value ?: conns.first()
         val q = query.trim()
         return conns.firstOrNull { it.id == q }
             ?: conns.firstOrNull { it.label.equals(q, true) }
             ?: conns.filter { it.url.host.equals(q, true) || it.displayName.equals(q, true) }.singleOrNull()
-            ?: throw IllegalArgumentException("Server „$q“ nicht gefunden oder nicht eindeutig")
+            ?: throw IllegalArgumentException("Server \"$q\" not found or ambiguous")
     }
 
     companion object {
@@ -103,7 +103,7 @@ class IntentUploadActivity : Activity() {
             val v = value.trim()
             v.toIntOrNull()?.let { id -> if (items.any { it.first == id }) return id }
             return items.firstOrNull { it.second.equals(v, true) }?.first
-                ?: throw IllegalArgumentException("$what „$v“ nicht gefunden")
+                ?: throw IllegalArgumentException("$what \"$v\" not found")
         }
     }
 }

@@ -1,5 +1,8 @@
 package dev.danzel.paperdroid.ui.settings
 
+import dev.danzel.paperdroid.str
+import androidx.compose.ui.res.stringResource
+import dev.danzel.paperdroid.R
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -87,37 +90,37 @@ import java.io.File
 @Composable
 fun SimpleScaffold(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable (Modifier) -> Unit) {
     Scaffold(topBar = {
-        TopAppBar(title = { Text(title) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } }, actions = { actions() })
+        TopAppBar(title = { Text(title) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } }, actions = { actions() })
     }) { pad -> content(Modifier.padding(pad).fillMaxSize()) }
 }
 
 // ------------------------------------------------------------------ connections (spec 01 §2, §8.3)
 
 @Composable
-fun ConnectionsScreen(onBack: () -> Unit, onAdd: () -> Unit, onReauth: (String) -> Unit) {
+fun ConnectionsScreen(onBack: () -> Unit, onAdd: () -> Unit, onOfflineSync: (String) -> Unit, onReauth: (String) -> Unit) {
     val c = LocalContext.current.container
     val list by c.connections.connections.collectAsStateWithLifecycle()
     val active by c.connections.active.collectAsStateWithLifecycle()
     var details by remember { mutableStateOf<Connection?>(null) }
-    SimpleScaffold("Verbindungen", onBack, actions = { IconButton(onClick = onAdd) { Icon(Icons.Default.Add, "Server hinzufügen") } }) { mod ->
+    SimpleScaffold(stringResource(R.string.settings_connections), onBack, actions = { IconButton(onClick = onAdd) { Icon(Icons.Default.Add, stringResource(R.string.docs_add_server)) } }) { mod ->
         LazyColumn(mod) {
             items(list.orEmpty(), key = { it.id }) { conn ->
                 ListItem(
                     leadingContent = { Icon(Icons.Default.Dns, null) },
                     headlineContent = { Text(conn.displayName) },
-                    supportingContent = { Text(conn.label + if (conn.needsAuth) " · Anmeldung nötig" else "") },
-                    trailingContent = { if (conn.id == active?.id) Icon(Icons.Default.Check, "Aktiv") },
+                    supportingContent = { Text(conn.label + if (conn.needsAuth) " · " + stringResource(R.string.conn_needs_auth) else "") },
+                    trailingContent = { if (conn.id == active?.id) Icon(Icons.Default.Check, stringResource(R.string.conn_active)) },
                     modifier = Modifier.clickable { details = conn },
                 )
                 HorizontalDivider()
             }
         }
     }
-    details?.let { conn -> ConnectionDetails(conn, conn.id == active?.id, onReauth, onDismiss = { details = null }) }
+    details?.let { conn -> ConnectionDetails(conn, conn.id == active?.id, onReauth, onOfflineSync, onDismiss = { details = null }) }
 }
 
 @Composable
-private fun ConnectionDetails(conn: Connection, isActive: Boolean, onReauth: (String) -> Unit, onDismiss: () -> Unit) {
+private fun ConnectionDetails(conn: Connection, isActive: Boolean, onReauth: (String) -> Unit, onOfflineSync: (String) -> Unit, onDismiss: () -> Unit) {
     val c = LocalContext.current.container
     val scope = rememberCoroutineScope()
     val session = remember(conn) { c.sessions.get(conn) }
@@ -129,39 +132,44 @@ private fun ConnectionDetails(conn: Connection, isActive: Boolean, onReauth: (St
         Column(Modifier.verticalScroll(rememberScrollState())) {
             @Composable fun row(k: String, v: String?) = ListItem(overlineContent = { Text(k) }, headlineContent = { Text(v ?: "–") })
             row("URL", conn.url.toString())
-            row("Benutzer", conn.user?.let { it.username + if (it.isSuperuser) " (Superuser)" else "" })
-            row("Paperless-Version", conn.backendVersion?.toString() ?: "unbekannt")
-            row("API-Version", conn.apiVersion?.toString())
+            row(stringResource(R.string.conn_user), conn.user?.let { it.username + if (it.isSuperuser) " (Superuser)" else "" })
+            row(stringResource(R.string.conn_paperless_version), conn.backendVersion?.toString() ?: stringResource(R.string.common_unknown))
+            row(stringResource(R.string.conn_api_version), conn.apiVersion?.toString())
             if (conn.backendVersion?.let { it < Version(1, 14, 1) } == true || (conn.apiVersion ?: ApiVersions.MIN) < ApiVersions.MIN)
-                Row(Modifier.padding(horizontal = 16.dp)) { Icon(Icons.Default.Warning, null); Text("Version nicht unterstützt", Modifier.padding(start = 6.dp)) }
-            remote?.takeIf { it.updateAvailable }?.let { Text("Update verfügbar: ${it.cleanVersion}", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary) }
-            row("Anmeldung", conn.authMethod.name)
-            if (conn.extraHeaders.isNotEmpty()) row("Eigene Header", conn.extraHeaders.joinToString { it.key })
-            conn.identityName?.let { row("Client-Zertifikat", dev.danzel.paperdroid.data.Identities.displayName(it)) }
+                Row(Modifier.padding(horizontal = 16.dp)) { Icon(Icons.Default.Warning, null); Text(stringResource(R.string.conn_version_unsupported), Modifier.padding(start = 6.dp)) }
+            remote?.takeIf { it.updateAvailable }?.let { Text(stringResource(R.string.conn_update_available, it.cleanVersion ?: ""), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary) }
+            row(stringResource(R.string.conn_auth), conn.authMethod.name)
+            if (conn.extraHeaders.isNotEmpty()) row(stringResource(R.string.conn_headers), conn.extraHeaders.joinToString { it.key })
+            conn.identityName?.let { row(stringResource(R.string.conn_client_cert), dev.danzel.paperdroid.data.Identities.displayName(it)) }
             ListItem(
-                overlineContent = { Text("Standard-Upload-Tags") },
+                overlineContent = { Text(stringResource(R.string.conn_default_upload_tags)) },
                 headlineContent = { Text(conn.defaultUploadTags.mapNotNull { lookup.tagMap[it]?.name }.joinToString().ifEmpty { "–" }) },
                 modifier = Modifier.clickable { tagsOpen = true },
             )
+            ListItem(
+                overlineContent = { Text(stringResource(R.string.offline_title)) },
+                headlineContent = { Text(stringResource(if (conn.offlineMode == dev.danzel.paperdroid.data.OfflineMode.LIBRARY) R.string.offline_mode_library else R.string.offline_mode_recent)) },
+                modifier = Modifier.clickable { onDismiss(); onOfflineSync(conn.id) },
+            )
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!isActive) Button(onClick = { c.connections.setActive(conn.id); onDismiss() }) { Text("Aktivieren") }
-                TextButton(onClick = { onDismiss(); onReauth(conn.id) }) { Text("Neu anmelden") }
-                TextButton(onClick = { confirm = true }) { Text("Trennen", color = MaterialTheme.colorScheme.error) }
+                if (!isActive) Button(onClick = { c.connections.setActive(conn.id); onDismiss() }) { Text(stringResource(R.string.conn_activate)) }
+                TextButton(onClick = { onDismiss(); onReauth(conn.id) }) { Text(stringResource(R.string.docs_sign_in_again)) }
+                TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.conn_disconnect), color = MaterialTheme.colorScheme.error) }
             }
         }
     }
     if (tagsOpen) {
         var sel by remember { mutableStateOf(conn.defaultUploadTags) }
-        EditSheet("Standard-Upload-Tags", { tagsOpen = false }, { c.connections.update(conn.id) { it.copy(defaultUploadTags = sel) }; true }) {
+        EditSheet(stringResource(R.string.conn_default_upload_tags), { tagsOpen = false }, { c.connections.update(conn.id) { it.copy(defaultUploadTags = sel) }; true }) {
             TagsEditor(lookup, sel, emptyList(), { sel = it }, null)
         }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text("Verbindung trennen?") },
-        text = { Text("Token, Cache und Dateien von ${conn.displayName} werden gelöscht.") },
-        confirmButton = { TextButton(onClick = { confirm = false; scope.launch { c.connections.remove(conn.id); c.sessions.drop(conn.id); onDismiss() } }) { Text("Trennen") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Abbrechen") } },
+        title = { Text(stringResource(R.string.conn_disconnect_title)) },
+        text = { Text(stringResource(R.string.conn_disconnect_text, conn.displayName)) },
+        confirmButton = { TextButton(onClick = { confirm = false; scope.launch { c.connections.remove(conn.id); c.sessions.drop(conn.id); onDismiss() } }) { Text(stringResource(R.string.conn_disconnect)) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -176,20 +184,20 @@ fun TrashScreen(session: ServerSession, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<Int>() }
     var confirm by remember { mutableStateOf<Pair<String, List<Int>?>?>(null) }
-    suspend fun load() { loading = true; docs = runCatching { session.api.trash() }.onFailure { c.messages.error(it, "Papierkorb") }.getOrNull() ?: docs; loading = false }
+    suspend fun load() { loading = true; docs = runCatching { session.api.trash() }.onFailure { c.messages.error(it, str(R.string.settings_trash)) }.getOrNull() ?: docs; loading = false }
     LaunchedEffect(Unit) { load() }
     fun act(action: String, ids: List<Int>?) = scope.launch {
-        try { session.api.trashAction(action, ids); selected.clear(); load() } catch (e: Exception) { c.messages.error(e, "Papierkorb") }
+        try { session.api.trashAction(action, ids); selected.clear(); load() } catch (e: Exception) { c.messages.error(e, str(R.string.settings_trash)) }
     }
-    SimpleScaffold("Papierkorb", onBack, actions = {
+    SimpleScaffold(stringResource(R.string.settings_trash), onBack, actions = {
         if (selected.isNotEmpty()) {
-            IconButton(onClick = { act("restore", selected.toList()) }) { Icon(Icons.Default.Restore, "Wiederherstellen") }
-            IconButton(onClick = { confirm = "empty" to selected.toList() }) { Icon(Icons.Default.DeleteForever, "Endgültig löschen") }
-        } else if (!docs.isNullOrEmpty()) TextButton(onClick = { confirm = "empty" to null }) { Text("Leeren") }
+            IconButton(onClick = { act("restore", selected.toList()) }) { Icon(Icons.Default.Restore, stringResource(R.string.trash_restore)) }
+            IconButton(onClick = { confirm = "empty" to selected.toList() }) { Icon(Icons.Default.DeleteForever, stringResource(R.string.trash_delete_forever)) }
+        } else if (!docs.isNullOrEmpty()) TextButton(onClick = { confirm = "empty" to null }) { Text(stringResource(R.string.trash_empty_action)) }
     }) { mod ->
         PullToRefreshBox(loading, { scope.launch { load() } }, mod) {
             val list = docs
-            if (list != null && list.isEmpty()) Box(Modifier.fillMaxSize()) { Text("Papierkorb ist leer", Modifier.align(Alignment.Center)) }
+            if (list != null && list.isEmpty()) Box(Modifier.fillMaxSize()) { Text(stringResource(R.string.trash_empty), Modifier.align(Alignment.Center)) }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(list.orEmpty(), key = { it.id }) { d ->
                     val on = d.id in selected
@@ -198,8 +206,8 @@ fun TrashScreen(session: ServerSession, onBack: () -> Unit) {
                         headlineContent = { Text(d.title) },
                         trailingContent = {
                             Row {
-                                IconButton(onClick = { act("restore", listOf(d.id)) }) { Icon(Icons.Default.Restore, "Wiederherstellen") }
-                                IconButton(onClick = { confirm = "empty" to listOf(d.id) }) { Icon(Icons.Default.DeleteForever, "Endgültig löschen") }
+                                IconButton(onClick = { act("restore", listOf(d.id)) }) { Icon(Icons.Default.Restore, stringResource(R.string.trash_restore)) }
+                                IconButton(onClick = { confirm = "empty" to listOf(d.id) }) { Icon(Icons.Default.DeleteForever, stringResource(R.string.trash_delete_forever)) }
                             }
                         },
                         modifier = Modifier.clickable { if (on) selected.remove(d.id) else selected.add(d.id) },
@@ -212,10 +220,10 @@ fun TrashScreen(session: ServerSession, onBack: () -> Unit) {
     confirm?.let { (action, ids) ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text(if (ids == null) "Papierkorb leeren?" else "${ids.size} Dokument(e) endgültig löschen?") },
-            text = { Text("Das kann nicht rückgängig gemacht werden.") },
-            confirmButton = { TextButton(onClick = { confirm = null; act(action, ids) }) { Text("Löschen", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Abbrechen") } },
+            title = { Text(if (ids == null) stringResource(R.string.trash_empty_title) else androidx.compose.ui.res.pluralStringResource(R.plurals.trash_delete_n, ids.size, ids.size)) },
+            text = { Text(stringResource(R.string.trash_irreversible)) },
+            confirmButton = { TextButton(onClick = { confirm = null; act(action, ids) }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
@@ -225,22 +233,22 @@ fun TrashScreen(session: ServerSession, onBack: () -> Unit) {
 @Composable
 fun PermissionsScreen(session: ServerSession, onBack: () -> Unit) {
     val lookup by remember(session) { session.lookup() }.collectAsStateWithLifecycle(Lookup())
-    SimpleScaffold("Berechtigungen", onBack) { mod ->
+    SimpleScaffold(stringResource(R.string.settings_permissions), onBack) { mod ->
         LazyColumn(mod) {
             item {
                 Row(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("Ressource", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                    listOf("Ansehen", "Anlegen", "Ändern", "Löschen").forEach { Text(it, Modifier.width(56.dp), style = MaterialTheme.typography.labelSmall) }
+                    Text(stringResource(R.string.perm_resource), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    listOf(stringResource(R.string.perm_view), stringResource(R.string.action_create), stringResource(R.string.perm_change), stringResource(R.string.action_delete)).forEach { Text(it, Modifier.width(56.dp), style = MaterialTheme.typography.labelSmall) }
                 }
             }
-            if (lookup.ui == null) item { Text("Rechte noch nicht geladen (offline?)", Modifier.padding(16.dp)) }
+            if (lookup.ui == null) item { Text(stringResource(R.string.perm_not_loaded), Modifier.padding(16.dp)) }
             items(PermissionResource.entries) { r ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(r.wire, Modifier.weight(1f))
                     PermissionOp.entries.forEach { op ->
                         Box(Modifier.width(56.dp)) {
-                            if (lookup.permissions.test(op, r)) Icon(Icons.Default.Check, "ja", tint = MaterialTheme.colorScheme.primary)
-                            else Icon(Icons.Default.Close, "nein", tint = MaterialTheme.colorScheme.error)
+                            if (lookup.permissions.test(op, r)) Icon(Icons.Default.Check, stringResource(R.string.cfq_yes), tint = MaterialTheme.colorScheme.primary)
+                            else Icon(Icons.Default.Close, stringResource(R.string.cfq_no), tint = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -259,15 +267,15 @@ fun IdentitiesScreen(onBack: () -> Unit) {
     var names by remember { mutableStateOf(c.identities.names()) }
     var pending by remember { mutableStateOf<Uri?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pending = it }
-    SimpleScaffold("Client-Zertifikate", onBack, actions = { IconButton(onClick = { pick.launch(arrayOf("application/x-pkcs12", "*/*")) }) { Icon(Icons.Default.Add, "Importieren") } }) { mod ->
+    SimpleScaffold(stringResource(R.string.identities_title), onBack, actions = { IconButton(onClick = { pick.launch(arrayOf("application/x-pkcs12", "*/*")) }) { Icon(Icons.Default.Add, stringResource(R.string.action_import)) } }) { mod ->
         LazyColumn(mod) {
             item {
-                Text("PKCS#12-Dateien (.p12) mit Passwort importieren. Ältere OpenSSL-Exporte ggf. mit „openssl pkcs12 -export -legacy“ erzeugen.",
+                Text(stringResource(R.string.identities_hint),
                     Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
             }
             items(names) { n ->
                 ListItem(headlineContent = { Text(n) }, trailingContent = {
-                    IconButton(onClick = { c.identities.delete(n); names = c.identities.names() }) { Icon(Icons.Default.Delete, "Löschen") }
+                    IconButton(onClick = { c.identities.delete(n); names = c.identities.names() }) { Icon(Icons.Default.Delete, stringResource(R.string.action_delete)) }
                 })
                 HorizontalDivider()
             }
@@ -282,16 +290,16 @@ fun IdentitiesScreen(onBack: () -> Unit) {
 @Composable
 fun ImportIdentityDialog(uri: Uri, onDismiss: () -> Unit, onImported: (String) -> Unit) {
     val ctx = LocalContext.current
-    var name by remember(uri) { mutableStateOf(uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Zertifikat") }
+    var name by remember(uri) { mutableStateOf(uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "certificate") }
     var pw by remember(uri) { mutableStateOf("") }
     var err by remember(uri) { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Zertifikat importieren") },
+        title = { Text(stringResource(R.string.identities_import_title)) },
         text = {
             Column {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
-                OutlinedTextField(pw, { pw = it }, label = { Text("Passwort") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.field_name)) }, singleLine = true)
+                OutlinedTextField(pw, { pw = it }, label = { Text(stringResource(R.string.login_password)) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                 err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
@@ -302,19 +310,19 @@ fun ImportIdentityDialog(uri: Uri, onDismiss: () -> Unit, onImported: (String) -
                     val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
                     ctx.container.identities.import(name.trim(), bytes, pw)
                     onImported(name.trim())
-                } catch (e: Exception) { err = "Import fehlgeschlagen: ${e.message}" }
-            }) { Text("Importieren") }
+                } catch (e: Exception) { err = str(R.string.identities_import_failed, e.message ?: "") }
+            }) { Text(stringResource(R.string.action_import)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
 // ------------------------------------------------------------------ filter bar config (spec 01 §3.4)
 
 private fun FilterChip.label() = when (this) {
-    FilterChip.TAGS -> "Tags"; FilterChip.CORRESPONDENT -> "Korrespondent"; FilterChip.DOCUMENT_TYPE -> "Dokumenttyp"
-    FilterChip.STORAGE_PATH -> "Speicherpfad"; FilterChip.OWNER -> "Eigentümer"; FilterChip.ASN -> "ASN"; FilterChip.DATE -> "Datum"
-    FilterChip.CUSTOM_FIELDS -> "Custom Fields"; FilterChip.DUPLICATES -> "Duplikate"; FilterChip.SORT -> "Sortierung"
+    FilterChip.TAGS -> str(R.string.kind_tags); FilterChip.CORRESPONDENT -> str(R.string.field_correspondent); FilterChip.DOCUMENT_TYPE -> str(R.string.field_document_type)
+    FilterChip.STORAGE_PATH -> str(R.string.field_storage_path); FilterChip.OWNER -> str(R.string.field_owner); FilterChip.ASN -> "ASN"; FilterChip.DATE -> str(R.string.field_date)
+    FilterChip.CUSTOM_FIELDS -> str(R.string.kind_custom_fields); FilterChip.DUPLICATES -> str(R.string.filter_duplicates); FilterChip.SORT -> str(R.string.field_sorting)
 }
 
 @Composable
@@ -323,7 +331,7 @@ fun FilterBarConfigScreen(onBack: () -> Unit) {
     val prefs by c.settings.prefs.collectAsStateWithLifecycle()
     val visible = prefs.filterChips
     val all = visible + FilterChip.entries.filterNot { it in visible }
-    SimpleScaffold("Filterleiste", onBack, actions = { TextButton(onClick = { c.settings.update { it.copy(filterChips = FilterChip.entries) } }) { Text("Standard") } }) { mod ->
+    SimpleScaffold(stringResource(R.string.filterbar_title), onBack, actions = { TextButton(onClick = { c.settings.update { it.copy(filterChips = FilterChip.entries) } }) { Text(stringResource(R.string.filterbar_default)) } }) { mod ->
         LazyColumn(mod) {
             itemsIndexed(all) { i, chip ->
                 val on = chip in visible
@@ -332,8 +340,8 @@ fun FilterBarConfigScreen(onBack: () -> Unit) {
                     headlineContent = { Text(chip.label()) },
                     trailingContent = {
                         if (on) Row {
-                            IconButton(enabled = i > 0, onClick = { c.settings.update { p -> p.copy(filterChips = p.filterChips.toMutableList().also { it.add(i - 1, it.removeAt(i)) }) } }) { Icon(Icons.Default.ArrowUpward, "Nach oben") }
-                            IconButton(enabled = i < visible.lastIndex, onClick = { c.settings.update { p -> p.copy(filterChips = p.filterChips.toMutableList().also { it.add(i + 1, it.removeAt(i)) }) } }) { Icon(Icons.Default.ArrowDownward, "Nach unten") }
+                            IconButton(enabled = i > 0, onClick = { c.settings.update { p -> p.copy(filterChips = p.filterChips.toMutableList().also { it.add(i - 1, it.removeAt(i)) }) } }) { Icon(Icons.Default.ArrowUpward, stringResource(R.string.action_move_up)) }
+                            IconButton(enabled = i < visible.lastIndex, onClick = { c.settings.update { p -> p.copy(filterChips = p.filterChips.toMutableList().also { it.add(i + 1, it.removeAt(i)) }) } }) { Icon(Icons.Default.ArrowDownward, stringResource(R.string.action_move_down)) }
                         }
                     },
                     modifier = Modifier.clickable { c.settings.update { p -> p.copy(filterChips = if (on) p.filterChips - chip else p.filterChips + chip) } },
@@ -357,23 +365,23 @@ fun StorageScreen(onBack: () -> Unit) {
             Triple(ctx.getDatabasePath("paper-droid.sqlite").length(), size(c.contentRoot), size(File(ctx.cacheDir, "thumbs")))
         }
     }
-    SimpleScaffold("Speicher & Cache", onBack) { mod ->
+    SimpleScaffold(stringResource(R.string.settings_storage), onBack) { mod ->
         Column(mod) {
-            ListItem(overlineContent = { Text("Datenbank") }, headlineContent = { Text(bytes(stats.first)) })
-            ListItem(overlineContent = { Text("Dokumente (Budget 500 MB)") }, headlineContent = { Text(bytes(stats.second)) })
-            ListItem(overlineContent = { Text("Vorschaubilder (Budget 200 MB)") }, headlineContent = { Text(bytes(stats.third)) })
+            ListItem(overlineContent = { Text(stringResource(R.string.storage_database)) }, headlineContent = { Text(bytes(stats.first)) })
+            ListItem(overlineContent = { Text(stringResource(R.string.storage_documents)) }, headlineContent = { Text(bytes(stats.second)) })
+            ListItem(overlineContent = { Text(stringResource(R.string.storage_thumbnails)) }, headlineContent = { Text(bytes(stats.third)) })
             Button(onClick = {
                 scope.launch {
                     withContext(Dispatchers.IO) {
                         c.contentRoot.deleteRecursively()
                         File(ctx.cacheDir, "thumbs").deleteRecursively()
                         // cache only — server connections stay untouched
-                        c.db.cache().apply { clearAllOrder(); clearAllMeta(); clearAllDocuments(); clearAllFiles() }
+                        c.db.cache().apply { clearAllOrder(); clearAllMeta(); clearAllDocuments(); clearAllFiles(); clearAllSyncState() }
                     }
                     tick++
-                    c.messages.show("Cache geleert")
+                    c.messages.show(str(R.string.storage_cleared))
                 }
-            }, modifier = Modifier.padding(16.dp)) { Text("Cache leeren") }
+            }, modifier = Modifier.padding(16.dp)) { Text(stringResource(R.string.storage_clear)) }
         }
     }
 }

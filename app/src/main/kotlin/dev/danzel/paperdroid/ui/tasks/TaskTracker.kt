@@ -1,5 +1,7 @@
 package dev.danzel.paperdroid.ui.tasks
 
+import dev.danzel.paperdroid.R
+import dev.danzel.paperdroid.str
 import dev.danzel.paperdroid.Messages
 import dev.danzel.paperdroid.data.ServerSession
 import dev.danzel.paperdroid.model.PaperlessTask
@@ -29,8 +31,8 @@ class TaskTracker(private val session: ServerSession, private val scope: Corouti
         for (t in list) {
             if (t.status == TaskStatus.FAILURE && reported.add(t.id) && !firstLoad) {
                 messages.show(
-                    if (t.duplicateOf != null) "${t.fileName ?: "Upload"}: Duplikat von Dokument #${t.duplicateOf}"
-                    else "${t.fileName ?: "Upload"} fehlgeschlagen: ${t.result ?: ""}"
+                    if (t.duplicateOf != null) str(R.string.tasks_failed_duplicate, t.fileName ?: "Upload", t.duplicateOf!!)
+                    else str(R.string.tasks_failed, t.fileName ?: "Upload", t.result ?: "")
                 )
             }
             if (firstLoad) reported += t.id
