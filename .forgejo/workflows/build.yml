@@ -37,18 +37,7 @@ jobs:
           key: gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
           restore-keys: gradle-
 
-      # No setup-android in the mirror: install the SDK command-line tools by hand.
-      # AGP then downloads the platform/build-tools it needs once the licenses are accepted.
-      - name: Install Android SDK
-        run: |
-          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
-            command -v unzip >/dev/null || (apt-get update && apt-get install -y unzip)
-            mkdir -p "$ANDROID_HOME/cmdline-tools"
-            curl -fsSLo /tmp/cmdline-tools.zip "https://dl.google.com/android/repository/$CMDLINE_TOOLS_ZIP"
-            unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
-            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-          fi
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+      - uses: https://github.com/android-actions/setup-android@v4
 
       # gradle.properties pins a local JDK path; -D overrides it with the runner's JDK.
       - name: Build debug APK
