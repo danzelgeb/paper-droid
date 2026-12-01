@@ -1,0 +1,79 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+env:
+  ANDROID_HOME: /opt/android-sdk
+  CMDLINE_TOOLS_ZIP: commandlinetools-linux-16111833_latest.zip
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Optional. Without these secrets only the debug APK is built.
+      KEYSTORE_BASE64: ${{ secrets.PAPERDROID_KEYSTORE_BASE64 }}
+      PAPERDROID_STORE_PASSWORD: ${{ secrets.PAPERDROID_STORE_PASSWORD }}
+      PAPERDROID_KEY_ALIAS: ${{ secrets.PAPERDROID_KEY_ALIAS }}
+      PAPERDROID_KEY_PASSWORD: ${{ secrets.PAPERDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            /opt/android-sdk
+          key: gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
+          restore-keys: gradle-
+
+      # No setup-android in the mirror: install the SDK command-line tools by hand.
+      # AGP then downloads the platform/build-tools it needs once the licenses are accepted.
+      - name: Install Android SDK
+        run: |
+          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            command -v unzip >/dev/null || (apt-get update && apt-get install -y unzip)
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            curl -fsSLo /tmp/cmdline-tools.zip "https://dl.google.com/android/repository/$CMDLINE_TOOLS_ZIP"
+            unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          fi
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+
+      # gradle.properties pins a local JDK path; -D overrides it with the runner's JDK.
+      - name: Build debug APK
+        run: ./gradlew -Dorg.gradle.java.home="$JAVA_HOME" :app:assembleDebug
+
+      - name: Build signed release APK
+        if: env.KEYSTORE_BASE64 != ''
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "/tmp/release.jks"
+          export PAPERDROID_STORE_FILE="/tmp/release.jks"
+          ./gradlew -Dorg.gradle.java.home="$JAVA_HOME" :app:assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paper-droid-apk
+          path: app/build/outputs/apk/**/*.apk
+
+      - name: Prepare release asset
+        if: startsWith(github.ref, 'refs/tags/v') && env.KEYSTORE_BASE64 != ''
+        run: |
+          mkdir -p dist/release
+          cp app/build/outputs/apk/release/app-release.apk "dist/release/paper-droid-$GITHUB_REF_NAME.apk"
+
+      - uses: actions/forgejo-release@v2.13.4
+        if: startsWith(github.ref, 'refs/tags/v') && env.KEYSTORE_BASE64 != ''
+        with:
+          direction: upload
+          release-dir: dist/release

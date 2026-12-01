@@ -14,9 +14,25 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    // Release signing is optional: set PAPERDROID_* as Gradle properties (~/.gradle/gradle.properties)
+    // or environment variables (CI). Without them assembleRelease produces an unsigned APK.
+    fun signingValue(name: String): String? =
+        providers.gradleProperty(name).orElse(providers.environmentVariable(name)).orNull
+    val storeFilePath = signingValue("PAPERDROID_STORE_FILE")
+    signingConfigs {
+        if (storeFilePath != null) {
+            create("release") {
+                storeFile = file(storeFilePath)
+                storePassword = signingValue("PAPERDROID_STORE_PASSWORD")
+                keyAlias = signingValue("PAPERDROID_KEY_ALIAS")
+                keyPassword = signingValue("PAPERDROID_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {
