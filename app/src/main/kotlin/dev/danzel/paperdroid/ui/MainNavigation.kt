@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.danzel.paperdroid.ui.detail.DocumentDetailScreen
 import dev.danzel.paperdroid.ui.documents.DocumentsNav
 import dev.danzel.paperdroid.ui.documents.DocumentsScreen
 import androidx.navigation.compose.NavHost
@@ -35,11 +36,18 @@ fun MainNavigation() {
                         openSettings = { },
                         addServer = { nav.navigate(Routes.AddServer) },
                         reauth = { nav.navigate(Routes.Reauth(it)) },
+                        detailPane = { id, close ->
+                            key(id) { DocumentDetailScreen(s, id, onBack = close, onOpenDocument = { nav.navigate(Routes.DocumentDetail(it)) }, isPane = true) }
+                        },
                     ))
                 }
             }
         }
-        composable<Routes.DocumentDetail> { e -> Text("Dokument ${e.toRoute<Routes.DocumentDetail>().id}") }
+        composable<Routes.DocumentDetail> { e ->
+            val r = e.toRoute<Routes.DocumentDetail>()
+            val session by container.activeSession.collectAsStateWithLifecycle()
+            session?.let { s -> DocumentDetailScreen(s, r.id, onBack = { nav.popBackStack() }, onOpenDocument = { nav.navigate(Routes.DocumentDetail(it)) }) }
+        }
         composable<Routes.AddServer> { LoginScreen(onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() }) }
         composable<Routes.Reauth> { e ->
             val r = e.toRoute<Routes.Reauth>()
