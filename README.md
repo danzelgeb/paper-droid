@@ -11,8 +11,8 @@
 
 Browse, view, edit, scan and upload your documents – right from your phone.
 
-![Latest Release](https://git.danzel.dev/danzel/paper-droid/releases)
-![Latest Development Build](https://git.danzel.dev/danzel/paper-droid/actions?workflow=build.yml&actor=0&status=0)
+[Latest Release](https://git.danzel.dev/danzel/paper-droid/releases)
+[Latest Development Build](https://git.danzel.dev/danzel/paper-droid/actions?workflow=build.yml&actor=0&status=0)
 </div>
 
 > [!NOTE]
