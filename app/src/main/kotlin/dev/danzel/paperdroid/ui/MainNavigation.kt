@@ -17,6 +17,8 @@ import dev.danzel.paperdroid.data.ServerSession
 import dev.danzel.paperdroid.model.PermissionOp
 import dev.danzel.paperdroid.model.PermissionResource
 import dev.danzel.paperdroid.ui.detail.DocumentDetailScreen
+import dev.danzel.paperdroid.ui.asn.AsnScannerScreen
+import androidx.compose.material.icons.filled.QrCodeScanner
 import dev.danzel.paperdroid.ui.documents.DocumentsNav
 import dev.danzel.paperdroid.ui.documents.DocumentsScreen
 import dev.danzel.paperdroid.ui.login.LoginScreen
@@ -49,6 +51,7 @@ object Routes {
     @Serializable data class Reauth(val serverId: String)
     @Serializable data object Upload
     @Serializable data object Tasks
+    @Serializable data object AsnScanner
     @Serializable data object Settings
     @Serializable data object Connections
     @Serializable data class Elements(val kind: String)
@@ -94,6 +97,9 @@ fun MainNavigation() {
                     reauth = { nav.navigate(Routes.Reauth(it)) },
                     toolbarActions = { session ->
                         TasksIndicator(session) { nav.navigate(Routes.Tasks) }
+                        androidx.compose.material3.IconButton(onClick = { nav.navigate(Routes.AsnScanner) }) {
+                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.QrCodeScanner, "ASN scannen")
+                        }
                         AddMenu(canAdd, null, scanRequested) { scanRequested = false }
                     },
                     detailPane = { id, close ->
@@ -113,11 +119,24 @@ fun MainNavigation() {
             }
         }
         composable<Routes.Upload> {
-            WithSession { s ->
-                val items = remember { container.pendingUploads.value }
-                if (items.isEmpty()) LaunchedEffect(Unit) { nav.popBackStack() }
-                else UploadScreen(s, items) { container.pendingUploads.value = emptyList(); nav.popBackStack() }
+            val items = remember { container.pendingUploads.value }
+            val conns by container.connections.connections.collectAsStateWithLifecycle()
+            val active by container.activeSession.collectAsStateWithLifecycle()
+            // Server choice is local to the upload form; it does not switch the app's active server.
+            var serverId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+            val conn = conns.orEmpty().firstOrNull { it.id == serverId } ?: active?.connection
+            val s = conn?.let(container.sessions::get)
+            if (items.isEmpty()) LaunchedEffect(Unit) { nav.popBackStack() }
+            else if (s != null) key(s) {
+                UploadScreen(
+                    s, items, conns.orEmpty(),
+                    onSelectServer = { serverId = it },
+                    onReauth = { nav.navigate(Routes.Reauth(it)) },
+                ) { container.pendingUploads.value = emptyList(); nav.popBackStack() }
             }
+        }
+        composable<Routes.AsnScanner> {
+            WithSession { s -> AsnScannerScreen(s, { nav.popBackStack() }) { nav.navigate(Routes.DocumentDetail(it)) } }
         }
         composable<Routes.Tasks> {
             WithSession { s -> TasksScreen(s, { nav.popBackStack() }) { nav.navigate(Routes.DocumentDetail(it)) } }

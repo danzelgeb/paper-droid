@@ -119,7 +119,18 @@ fun SettingsScreen(nav: SettingsNav) {
             }
             SwitchRow("Löschen bestätigen", checked = prefs.confirmDelete) { v -> c.settings.update { it.copy(confirmDelete = v) } }
             SwitchRow("Detail-Leiste ausblenden", "Metadatenleiste im Dokument standardmäßig eingeklappt", prefs.hideDetailBar) { v -> c.settings.update { it.copy(hideDetailBar = v) } }
-            SwitchRow("App-Sperre", "Biometrie/Geräte-PIN beim Öffnen", prefs.biometricLock) { v -> c.settings.update { it.copy(biometricLock = v) } }
+            val ctx = LocalContext.current
+            SwitchRow("App-Sperre", "Biometrie/Geräte-PIN beim Öffnen und nach Rückkehr", prefs.biometricLock) { v ->
+                if (v && !dev.danzel.paperdroid.AppLock.isAvailable(ctx)) {
+                    c.messages.show("Keine Displaysperre oder Biometrie eingerichtet")
+                } else {
+                    c.settings.update { it.copy(biometricLock = v) }
+                    if (!v) c.appLock.disable()
+                }
+            }
+            SwitchRow("Upload per Intent", "Automatisierungs-Apps (z. B. Tasker) dürfen ohne Rückfrage hochladen: dev.danzel.paperdroid.action.UPLOAD", prefs.intentUpload) { v ->
+                c.settings.update { it.copy(intentUpload = v) }
+            }
             NavRow("Filterleiste anpassen", Icons.Default.ViewList, null, nav.filterBar)
 
             SectionHeader("Sicherheit & Speicher")

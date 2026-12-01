@@ -19,6 +19,7 @@ data class Prefs(
     val hideDetailBar: Boolean = false,
     val useFileNameAsTitle: Boolean = false,
     val welcomeSeen: Boolean = false,
+    val intentUpload: Boolean = false,
     val filterChips: List<FilterChip> = FilterChip.entries,
 ) {
     val defaultSorting get() = Sorting(sortField, sortDescending)
@@ -39,6 +40,7 @@ class AppSettings(context: Context) {
         hideDetailBar = sp.getBoolean("hide_detail_bar", false),
         useFileNameAsTitle = sp.getBoolean("filename_title", false),
         welcomeSeen = sp.getBoolean("welcome_seen", false),
+        intentUpload = sp.getBoolean("intent_upload", false),
         filterChips = sp.getString("filter_chips", null)?.split(',')?.mapNotNull { n -> FilterChip.entries.firstOrNull { it.name == n } }
             ?: FilterChip.entries,
     )
@@ -54,6 +56,7 @@ class AppSettings(context: Context) {
             .putBoolean("hide_detail_bar", p.hideDetailBar)
             .putBoolean("filename_title", p.useFileNameAsTitle)
             .putBoolean("welcome_seen", p.welcomeSeen)
+            .putBoolean("intent_upload", p.intentUpload)
             .putString("filter_chips", p.filterChips.joinToString(",") { it.name })
             .apply()
         _prefs.value = p

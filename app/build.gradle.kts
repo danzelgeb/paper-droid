@@ -44,5 +44,11 @@ dependencies {
     implementation(libs.coil.okhttp)
     implementation(libs.browser)
     implementation(libs.mlkit.docscanner)
+    implementation(libs.biometric)
+    implementation(libs.fragment)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
+    implementation(libs.mlkit.barcode)
     testImplementation(libs.junit)
 }

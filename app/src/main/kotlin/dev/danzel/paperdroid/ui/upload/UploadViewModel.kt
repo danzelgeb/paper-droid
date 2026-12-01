@@ -54,6 +54,11 @@ class UploadViewModel(private val c: AppContainer, val session: ServerSession, v
     var finished by mutableStateOf(false)
         private set
 
+    init {
+        // Share-intent path may target a server that was not active: refresh its master data briefly (spec 05 §3).
+        viewModelScope.launch { runCatching { session.refreshElements() } }
+    }
+
     val current get() = items.getOrNull(index)
     val features get() = session.client.features
 

@@ -4,20 +4,37 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import android.view.WindowManager
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import dev.danzel.paperdroid.ui.PaperDroidTheme
 import dev.danzel.paperdroid.ui.Root
 import dev.danzel.paperdroid.ui.upload.UploadItem
 import java.io.File
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handle(intent)
         setContent { PaperDroidTheme { Root(container) } }
+        lifecycleScope.launch {
+            // App lock: keep content out of recents/screenshots while enabled, prompt whenever locked.
+            launch {
+                container.settings.prefs.collect {
+                    if (it.biometricLock) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                container.appLock.locked.collect { if (it) container.appLock.prompt(this@MainActivity) }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

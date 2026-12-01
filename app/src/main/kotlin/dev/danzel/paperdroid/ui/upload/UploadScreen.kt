@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.danzel.paperdroid.container
+import dev.danzel.paperdroid.data.Connection
 import dev.danzel.paperdroid.data.ServerSession
 import dev.danzel.paperdroid.model.Owner
 import dev.danzel.paperdroid.model.Permissions
@@ -82,9 +83,17 @@ private enum class UField { CORRESPONDENT, DOCUMENT_TYPE, STORAGE_PATH, TAGS, CR
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun UploadScreen(session: ServerSession, items: List<UploadItem>, onDone: () -> Unit) {
+fun UploadScreen(
+    session: ServerSession,
+    items: List<UploadItem>,
+    servers: List<Connection> = emptyList(),
+    onSelectServer: (String) -> Unit = {},
+    onReauth: (String) -> Unit = {},
+    onDone: () -> Unit,
+) {
     val c = LocalContext.current.container
-    val vm: UploadViewModel = viewModel(key = "upload-${items.hashCode()}") { UploadViewModel(c, session, items) }
+    val vm: UploadViewModel = viewModel(key = "upload-${session.id}-${items.hashCode()}") { UploadViewModel(c, session, items) }
+    val conn = servers.firstOrNull { it.id == session.id } ?: session.connection
     val lookup by vm.lookup.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<UField?>(null) }
     LaunchedEffect(vm.finished) { if (vm.finished) onDone() }
@@ -107,6 +116,14 @@ fun UploadScreen(session: ServerSession, items: List<UploadItem>, onDone: () -> 
                         Text("${item.mime} · ${bytes(item.size)}", style = MaterialTheme.typography.bodySmall)
                     }
                 }
+                if (servers.size > 1) ServerSelector(servers, conn, onSelectServer)
+                if (conn.needsAuth) ListItem(
+                    headlineContent = { Text("Login abgelaufen") },
+                    supportingContent = { Text("Melde dich bei ${conn.displayName} neu an, um hochzuladen.") },
+                    trailingContent = { TextButton(onClick = { onReauth(conn.id) }) { Text("Neu anmelden") } },
+                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    modifier = Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)),
+                )
                 OutlinedTextField(
                     f.title, { vm.form = f.copy(title = it) }, label = { Text("Titel (optional)") },
                     placeholder = { Text("Server leitet ihn vom Dateinamen ab") }, singleLine = true,
@@ -137,7 +154,7 @@ fun UploadScreen(session: ServerSession, items: List<UploadItem>, onDone: () -> 
                 row("Eigentümer", when (val o = f.owner) { Owner.Unset -> "Server-Standard"; Owner.None -> "Niemand"; is Owner.User -> lookup.userName(o.id) }, UField.OWNER)
                 vm.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
             }
-            Button(onClick = vm::upload, enabled = !vm.busy, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp).height(52.dp)) {
+            Button(onClick = vm::upload, enabled = !vm.busy && !conn.needsAuth, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp).height(52.dp)) {
                 if (vm.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Hochladen")
             }
             AnimatedVisibility(vm.success, Modifier.align(Alignment.Center), enter = fadeIn(), exit = fadeOut()) {
@@ -212,5 +229,26 @@ private fun Preview(item: UploadItem) {
             bmp?.let { Image(it.asImageBitmap(), null, mod, contentScale = ContentScale.Crop) } ?: Box(mod)
         }
         else -> Box(mod, contentAlignment = Alignment.Center) { Icon(Icons.Default.Description, null) }
+    }
+}
+
+@Composable
+private fun ServerSelector(servers: List<Connection>, current: Connection, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.padding(horizontal = 16.dp)) {
+        ListItem(
+            overlineContent = { Text("Server") },
+            headlineContent = { Text(current.displayName) },
+            supportingContent = { Text(current.label) },
+            modifier = Modifier.clickable { open = true },
+        )
+        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+            servers.forEach { s ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Column { Text(s.displayName); Text(s.label, style = MaterialTheme.typography.bodySmall) } },
+                    onClick = { open = false; if (s.id != current.id) onSelect(s.id) },
+                )
+            }
+        }
     }
 }

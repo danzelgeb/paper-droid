@@ -33,6 +33,7 @@ class AppContainer(val app: Application) {
     val sessions = SessionRegistry(db, connections, secrets, identities, baseHttp, contentRoot, network, scope)
     val login = LoginService(baseHttp)
     val messages = Messages()
+    val appLock = AppLock(settings)
 
     /** Files waiting for the upload form (from share intents, pickers, scanner). */
     val pendingUploads = kotlinx.coroutines.flow.MutableStateFlow<List<dev.danzel.paperdroid.ui.upload.UploadItem>>(emptyList())

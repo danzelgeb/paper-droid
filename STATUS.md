@@ -106,7 +106,19 @@ Zwei Abweichungen vom ursprünglichen Plan:
 - [x] Import von mTLS-Zertifikaten aus PKCS#12-Dateien
 - [x] Speicherübersicht und „Cache leeren“ (Server-Verbindungen bleiben erhalten)
 
-### Phase 7 (teilweise): Integrationen
+### Phase 7: Integrationen
+- [x] **ASN-Barcode-Live-Scanner** (05 §6): CameraX + ML Kit Barcode (gebündeltes Modell), Button in der Toolbar
+  - drei ASN-Muster (`AsnBarcode` in `:core:model`); Präfix aus `/api/config/`, Server-Host mit optionalem Port
+  - Overlay-Karten mit Thumbnail/Titel bzw. „Keine ASN“, „Kein Dokument mit dieser ASN“, Fehler; Haptik bei Treffer
+  - Antippen öffnet das Dokument; die Kamera stoppt dabei automatisch (lifecycle-gebunden)
+- [x] **App-Sperre**: BiometricPrompt (Biometrie oder Geräte-PIN), Sperrbildschirm, `FLAG_SECURE` solange aktiv
+  - sperrt beim Kaltstart und nach mehr als 10 s im Hintergrund. Die Schonfrist verhindert erneutes Entsperren nach Datei-Picker, Scanner oder Custom Tab
+  - Einschalten nur möglich, wenn eine Displaysperre eingerichtet ist; fällt sie später weg, entsperrt die App, statt sich auszusperren
+- [x] Teilen-Intent: Serverauswahl im Upload-Formular (wechselt nicht den aktiven Server), kurzer Stammdaten-Refresh, Hinweis „Login abgelaufen“ mit „Neu anmelden“, Hinweis „Nicht angemeldet“ (die Dateien bleiben bis nach dem Login vorgemerkt)
+- [x] **Upload ohne Oberfläche** (Gegenstück zu App Intents): `IntentUploadActivity`, Aktion `dev.danzel.paperdroid.action.UPLOAD`
+  - Extras: Datei per `data`/`EXTRA_STREAM`, `server` (ID, Host oder user@host), `title`, `document_type`, `correspondent`, `tags` (IDs oder Namen, kommagetrennt)
+  - Ergebnis: `RESULT_OK` mit `task_id` bzw. `RESULT_CANCELED` mit `error`, dazu ein Toast
+  - **standardmäßig aus**, Schalter in den Einstellungen, weil sonst jede installierte App unbemerkt hochladen könnte
 - [x] Deep Links `x-paperless://v1/…`: `document` (mit `edit=` für Feld oder Notizen), `scan`, `clear_filter`, `open_filter/…`, `close_filter`, `set_filter` mit allen Parametern, Serverwechsel über `server=`, Fehlermeldungen
 - [x] OIDC/SSO (siehe Phase 2)
 
@@ -114,7 +126,8 @@ Zwei Abweichungen vom ursprünglichen Plan:
 
 | Was | Ergebnis |
 |---|---|
-| `:core:model` Unit-Tests (Filter, Modelle, Deep Links) | 27/27 grün |
+| `:core:model` Unit-Tests (Filter, Modelle, Deep Links, ASN-Muster) | 28/28 grün |
+| `:app` Unit-Test (Namensauflösung beim Intent-Upload) | 1/1 grün |
 | `:core:network` gegen MockWebServer (Header, 406-Neuprüfung, Paging, CSRF, Fehler, PATCH-Body, Multipart, Login) | 10/10 grün |
 | `LiveServerIT` gegen echten **Paperless-ngx 3.5.1** (Docker) | grün. Geprüft: Login, Versionen, Stammdaten-CRUD, Upload mit Task, Filterliste, PATCH, ASN, Notizen, Download mit ETag/304, Share-Links, Saved-View-Rundlauf, Papierkorb |
 | `assembleDebug` | erfolgreich |
@@ -129,15 +142,16 @@ Beachte zwei Punkte:
 - Benutze `localhost`, nicht `127.0.0.1`, sonst antwortet Django wegen `ALLOWED_HOSTS` mit 400.
 - `/api/token/` drosselt auf etwa einen Login pro Minute. Gib deshalb einen Token mit.
 
-**Nicht verifiziert:** Die App lief noch auf **keinem Gerät und keinem Emulator**, weil auf dem Rechner zu wenig RAM frei war. Die Compose-UI ist bisher nur kompiliert, nicht interaktiv getestet. Ungetestet sind auch OIDC gegen einen echten Identity-Provider, mTLS und der ML-Kit-Scanner, der Google Play Services braucht.
+**Nicht verifiziert:** Die App lief noch auf **keinem Gerät und keinem Emulator**, weil auf dem Rechner zu wenig RAM frei war. Die Compose-UI ist bisher nur kompiliert, nicht interaktiv getestet. Ungetestet sind auch OIDC gegen einen echten Identity-Provider, mTLS, der ML-Kit-Dokumentscanner (braucht Google Play Services), der ASN-Kamera-Scanner, die App-Sperre und der Intent-Upload.
+
+## Von dir zu entscheiden
+
+1. **Upload per Intent standardmäßig aus?** Derzeit aus und nur über einen Schalter in den Einstellungen aktivierbar, weil sonst jede installierte App unbemerkt Dateien auf den Server laden kann. Alternativen: standardmäßig an oder Schutz über eine eigene Berechtigung. Eine eigene Berechtigung können Tasker & Co. allerdings meist nicht anfordern.
+2. **Schonfrist der App-Sperre:** Derzeit sperrt die App erst nach mehr als 10 s im Hintergrund, damit Datei-Picker, Scanner und Custom Tabs nicht jedes Mal eine Entsperrung auslösen. Die Spec verlangt eine Entsperrung nach jeder Rückkehr. Soll es bei 10 s bleiben, einen anderen Wert geben oder einstellbar sein?
+3. **Wann kommt Phase 8 (Offline und Sync)?** Laut Absprache erst auf ausdrücklichen Wunsch. Die Alternative wäre, zuerst die Punkte unter „Qualität und Feinschliff“ abzuarbeiten (Gerätetest, strings.xml, Release-Build, CI).
+4. **Gerätetest:** Auf diesem Rechner sind nur etwa 1,5 GB RAM frei, zu wenig für einen Emulator. Möglich wären ein echtes Gerät per USB/ADB, RAM freimachen oder ein anderer Rechner.
 
 ## Offen
-
-### Noch aus Phase 7
-- [ ] **ASN-Barcode-Live-Scanner** (05 §6): CameraX + ML Kit Barcode, drei ASN-Muster, Overlay mit Treffer
-- [ ] **App-Sperre**: Der Schalter existiert, aber BiometricPrompt und das Verdecken des Inhalts im Hintergrund (`FLAG_SECURE`) fehlen noch
-- [ ] Teilen-Intent: Serverauswahl im Upload-Formular; Hinweise „nicht angemeldet“ und „Login abgelaufen“
-- [ ] Upload ohne App-Oberfläche (Gegenstück zu Shortcuts/App Intents), z. B. als Intent-Activity für Automatisierungs-Apps
 
 ### Phase 8: Offline und Sync (02-architektur §4–5)
 - [ ] Sync-Engine mit den Phasen elements → reconcile (Löschabgleich, Delta über Wasserzeichen, Mitgliedschaft) → seed → fill → files
