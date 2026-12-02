@@ -100,7 +100,8 @@ class SyncEngine(
     /** One sync round over all servers; returns false if any server failed. */
     suspend fun sync(trigger: SyncTrigger, forced: Set<String> = emptySet(), full: Boolean = false): Boolean = mutex.withLock {
         withContext(Dispatchers.IO) {
-            val conns = connections.connections.first { it != null }.orEmpty()
+            // read the DB directly: the connections StateFlow can lag right after a settings change
+            val conns = db.servers().all().map(Connection::from)
             val now = System.currentTimeMillis()
             val snaps = conns.map { c ->
                 val st = cache.syncState(c.id)

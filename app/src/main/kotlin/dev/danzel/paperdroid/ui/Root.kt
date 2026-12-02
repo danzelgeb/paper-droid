@@ -56,6 +56,7 @@ fun Root(container: AppContainer) {
                 list.isEmpty() -> LoginScreen(onDone = {})
                 else -> {
                     MainNavigation()
+                    dev.danzel.paperdroid.ui.settings.UpdateDialog()
                     // What's New after an update (spec 01 §8.7); fresh installs just record the version
                     val current = dev.danzel.paperdroid.BuildConfig.VERSION_NAME
                     if (prefs.lastSeenVersion == null) LaunchedEffect(Unit) { container.settings.update { it.copy(lastSeenVersion = current) } }

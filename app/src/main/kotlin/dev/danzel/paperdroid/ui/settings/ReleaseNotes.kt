@@ -35,7 +35,13 @@ import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.Request
 
 @Serializable
-data class Release(@SerialName("tag_name") val tag: String = "", val name: String? = null, val body: String? = null, val draft: Boolean = false)
+data class Release(
+    @SerialName("tag_name") val tag: String = "", val name: String? = null, val body: String? = null, val draft: Boolean = false,
+    val assets: List<ReleaseAsset> = emptyList(),
+)
+
+@Serializable
+data class ReleaseAsset(val name: String = "", @SerialName("browser_download_url") val url: String = "")
 
 private const val RELEASES_URL = "https://api.github.com/repos/danzelgeb/paper-droid/releases?per_page=10"
 

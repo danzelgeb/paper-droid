@@ -169,11 +169,16 @@
     <string name="settings_logs_sub">App-Logs ansehen, filtern und exportieren</string>
     <string name="settings_help">Hilfe &amp; Fehlerbehebung</string>
     <string name="settings_no_tracking">Keine Analyse, kein Tracking</string>
-    <string name="settings_no_tracking_sub">Die App spricht ausschließlich mit deinen Paperless-Servern (und GitHub für Release Notes).</string>
+    <string name="settings_no_tracking_sub">Die App spricht ausschließlich mit deinen Paperless-Servern (sowie GitHub für Release Notes und git.danzel.dev für Update-Prüfungen).</string>
     <string name="logs_export">Exportieren</string>
     <string name="logs_clear">Logs löschen</string>
     <string name="logs_filter">Filtern</string>
     <string name="logs_empty">Keine Log-Einträge</string>
+    <string name="update_title">Update verfügbar</string>
+    <string name="update_text">Version %1$s ist verfügbar (installiert: %2$s). Jetzt herunterladen und installieren?</string>
+    <string name="update_install">Installieren</string>
+    <string name="update_later">Später</string>
+    <string name="update_failed">Das Update konnte nicht heruntergeladen werden.</string>
     <string name="release_notes_unavailable">Keine Release Notes verfügbar.</string>
     <string name="scanner_title">Netzwerkscanner</string>
     <string name="scanner_searching">Suche AirScan/eSCL-Scanner …</string>
