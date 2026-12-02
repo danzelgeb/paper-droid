@@ -487,4 +487,7 @@
     <string name="pdf_page_n">Seite %1$d</string>
     <string name="conn_paperless_version">Paperless-Version</string>
     <string name="conn_api_version">API-Version</string>
+    <string name="settings_share_base">Domain für Freigabelinks</string>
+    <string name="settings_share_base_default">Server-URL</string>
+    <string name="settings_share_base_hint">Wird statt der Server-URL beim Kopieren von Freigabelinks verwendet. Leer lassen für die Server-URL.</string>
 </resources>

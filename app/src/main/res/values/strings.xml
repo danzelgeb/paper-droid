@@ -487,4 +487,7 @@
     <string name="pdf_page_n">Page %1$d</string>
     <string name="conn_paperless_version">Paperless version</string>
     <string name="conn_api_version">API version</string>
+    <string name="settings_share_base">Share link domain</string>
+    <string name="settings_share_base_default">Server URL</string>
+    <string name="settings_share_base_hint">Used instead of the server URL when copying share links. Leave empty to use the server URL.</string>
 </resources>

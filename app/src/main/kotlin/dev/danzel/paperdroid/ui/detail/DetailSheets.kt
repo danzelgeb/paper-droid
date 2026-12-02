@@ -1,5 +1,7 @@
 package dev.danzel.paperdroid.ui.detail
 
+import dev.danzel.paperdroid.container
+import dev.danzel.paperdroid.network.ServerUrl
 import androidx.compose.ui.res.stringResource
 import dev.danzel.paperdroid.R
 import dev.danzel.paperdroid.str
@@ -114,6 +116,7 @@ fun ShareLinksSheet(vm: DocumentDetailViewModel, doc: Document, onDismiss: () ->
     val ctx = LocalContext.current
     val links by vm.shareLinks.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadShareLinks() }
+    val shareBase = remember { (ServerUrl.derive(ctx.container.settings.shareBase(vm.session.connection.id)) as? ServerUrl.Result.Ok)?.url }
     var days by remember { mutableStateOf<Int?>(7) }
     var archive by remember { mutableStateOf(doc.hasArchive) }
     EditSheet(stringResource(R.string.detail_share_links), onDismiss, null) {
@@ -122,7 +125,7 @@ fun ShareLinksSheet(vm: DocumentDetailViewModel, doc: Document, onDismiss: () ->
             if (l == null) item { Text(stringResource(R.string.common_loading), Modifier.padding(16.dp)) }
             else if (l.isEmpty()) item { Text(stringResource(R.string.detail_no_share_links), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else items(l, key = { it.id }) { link ->
-                val url = vm.session.api.shareLinkUrl(link.slug).toString()
+                val url = vm.session.api.shareLinkUrl(link.slug, shareBase).toString()
                 ListItem(
                     headlineContent = { Text(url, maxLines = 1) },
                     supportingContent = {

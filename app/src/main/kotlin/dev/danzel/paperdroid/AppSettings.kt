@@ -48,6 +48,10 @@ class AppSettings(context: Context) {
         lastSeenVersion = sp.getString("last_seen_version", null),
     )
 
+    /** Per-server base URL for share links; blank = use the server URL. */
+    fun shareBase(serverId: String): String = sp.getString("share_base_$serverId", "")!!
+    fun setShareBase(serverId: String, value: String) = sp.edit().putString("share_base_$serverId", value.trim()).apply()
+
     fun update(f: (Prefs) -> Prefs) {
         val p = f(_prefs.value)
         sp.edit()

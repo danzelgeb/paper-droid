@@ -207,7 +207,8 @@ class PaperlessApi(val client: PaperlessClient) {
             put("file_version", if (archive) "archive" else "original")
         }, ShareLink.serializer(), setOf(201, 200))
     suspend fun deleteShareLink(linkId: Int) = client.sendNoContent(client.api("share_links", "$linkId").build(), "DELETE", expected = setOf(204))
-    fun shareLinkUrl(slug: String): HttpUrl = ServerUrl.web(client.baseUrl, "share", slug)
+    /** [base] overrides the server URL, e.g. a dedicated share subdomain. */
+    fun shareLinkUrl(slug: String, base: HttpUrl? = null): HttpUrl = ServerUrl.web(base ?: client.baseUrl, "share", slug)
 
     // files (spec 03 §3.7)
     fun thumbnailUrl(doc: Document): HttpUrl = client.api("documents", "${doc.id}", "thumb").apply {

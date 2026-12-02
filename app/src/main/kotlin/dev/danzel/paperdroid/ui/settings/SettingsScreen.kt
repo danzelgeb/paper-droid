@@ -28,6 +28,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.Link
+import dev.danzel.paperdroid.network.ServerUrl
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -97,6 +102,31 @@ fun <T> ChoiceRow(title: String, current: T, options: List<Pair<T, String>>, onP
     }
 }
 
+@Composable
+private fun ShareBaseRow(serverId: String) {
+    val c = LocalContext.current.container
+    var current by remember(serverId) { mutableStateOf(c.settings.shareBase(serverId)) }
+    var edit by remember { mutableStateOf<String?>(null) }
+    NavRow(stringResource(R.string.settings_share_base), Icons.Default.Link,
+        current.ifBlank { stringResource(R.string.settings_share_base_default) }) { edit = current }
+    edit?.let { text ->
+        val valid = text.isBlank() || ServerUrl.derive(text) is ServerUrl.Result.Ok
+        AlertDialog(
+            onDismissRequest = { edit = null },
+            title = { Text(stringResource(R.string.settings_share_base)) },
+            text = {
+                OutlinedTextField(text, { edit = it }, singleLine = true, isError = !valid,
+                    placeholder = { Text("https://share.example.com") },
+                    supportingText = { Text(stringResource(R.string.settings_share_base_hint)) })
+            },
+            confirmButton = {
+                TextButton(enabled = valid, onClick = { c.settings.setShareBase(serverId, text); current = text.trim(); edit = null }) { Text(stringResource(R.string.action_save)) }
+            },
+            dismissButton = { TextButton(onClick = { edit = null }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+}
+
 private fun openUrl(ctx: android.content.Context, url: String) =
     runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
 
@@ -118,6 +148,7 @@ fun SettingsScreen(nav: SettingsNav) {
                 NavRow(stringResource(R.string.offline_title), Icons.Default.CloudSync,
                     stringResource(if (a.offlineMode == dev.danzel.paperdroid.data.OfflineMode.LIBRARY) R.string.offline_mode_library else R.string.offline_mode_recent)) { nav.offlineSync(a.id) }
             }
+            active?.let { a -> ShareBaseRow(a.id) }
             NavRow(stringResource(R.string.settings_permissions), Icons.Default.AdminPanelSettings, stringResource(R.string.settings_permissions_sub), nav.permissions)
             NavRow(stringResource(R.string.settings_trash), Icons.Default.Delete, null, nav.trash)
 
