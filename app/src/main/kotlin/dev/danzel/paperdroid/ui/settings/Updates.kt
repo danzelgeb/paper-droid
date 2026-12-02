@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -47,7 +48,7 @@ fun UpdateDialog() {
     if (BuildConfig.DEBUG) return // debug builds are signed differently and could not update in place
     val ctx = LocalContext.current
     val c = ctx.container
-    var dismissed by remember { mutableStateOf(false) }
+    var dismissed by rememberSaveable { mutableStateOf(false) } // survives rotation, MainActivity is recreated
     var downloading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val release by produceState<Release?>(null) {

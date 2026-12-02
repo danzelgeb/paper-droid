@@ -88,6 +88,11 @@
     <string name="msg_change_forbidden">Changing not allowed: %1$s</string>
     <string name="msg_remove_inbox_failed">Removing inbox tags failed: %1$s</string>
     <string name="detail_metadata">Metadata</string>
+    <string name="detail_content">Text (OCR)</string>
+    <string name="detail_no_content">No text recognized yet. Refresh the document while online to load it.</string>
+    <string name="detail_content_copied">Text copied</string>
+    <string name="pdf_page_text_copied">Text of page %1$d copied</string>
+    <string name="pdf_page_no_text">This page has no text layer – see Text (OCR) in the menu</string>
     <string name="sync_phase_elements">Master data</string>
     <string name="sync_phase_reconcile">Reconciling</string>
     <string name="sync_phase_seed">Document index</string>

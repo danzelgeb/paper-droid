@@ -88,6 +88,11 @@
     <string name="msg_change_forbidden">Ändern nicht erlaubt: %1$s</string>
     <string name="msg_remove_inbox_failed">Inbox-Tags entfernen fehlgeschlagen: %1$s</string>
     <string name="detail_metadata">Metadaten</string>
+    <string name="detail_content">Text (OCR)</string>
+    <string name="detail_no_content">Noch kein Text erkannt. Dokument online aktualisieren, um ihn zu laden.</string>
+    <string name="detail_content_copied">Text kopiert</string>
+    <string name="pdf_page_text_copied">Text von Seite %1$d kopiert</string>
+    <string name="pdf_page_no_text">Diese Seite hat keine Textebene – siehe Text (OCR) im Menü</string>
     <string name="sync_phase_elements">Stammdaten</string>
     <string name="sync_phase_reconcile">Abgleich</string>
     <string name="sync_phase_seed">Dokumentindex</string>

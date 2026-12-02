@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -107,7 +108,7 @@ import dev.danzel.paperdroid.ui.edit.displayValue
 import kotlinx.coroutines.launch
 
 enum class EditField { TITLE, TAGS, CORRESPONDENT, DOCUMENT_TYPE, STORAGE_PATH, CREATED, ASN, OWNER, PERMISSIONS, CUSTOM_FIELDS }
-private enum class Extra { NOTES, METADATA, SHARE_LINKS, DUPLICATES }
+private enum class Extra { NOTES, METADATA, SHARE_LINKS, DUPLICATES, CONTENT }
 
 /** Search documents by title (for document-link custom fields). */
 suspend fun ServerSession.searchDocuments(q: String): List<Document> {
@@ -185,6 +186,7 @@ fun DocumentDetailScreen(
                             DropdownMenuItem({ Text(stringResource(R.string.action_refresh)) }, { menu = false; vm.refresh() }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
                             DropdownMenuItem({ Text(stringResource(R.string.field_notes)) }, { menu = false; extra = Extra.NOTES }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.Notes, null) })
                             DropdownMenuItem({ Text(stringResource(R.string.detail_metadata)) }, { menu = false; extra = Extra.METADATA }, leadingIcon = { Icon(Icons.Default.Info, null) })
+                            DropdownMenuItem({ Text(stringResource(R.string.detail_content)) }, { menu = false; extra = Extra.CONTENT }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.Article, null) })
                             val kept by vm.kept.collectAsStateWithLifecycle()
                             DropdownMenuItem(
                                 { Text(androidx.compose.ui.res.stringResource(if (kept) dev.danzel.paperdroid.R.string.docs_unkeep_offline else dev.danzel.paperdroid.R.string.docs_keep_offline)) },
@@ -221,7 +223,18 @@ fun DocumentDetailScreen(
                     }
                     is FileState.Ready -> when {
                         fs.mime == "application/pdf" && pdf != null -> {
-                            PdfView(pdf, state = listState, hits = hits, currentHit = hitIndex, contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 140.dp))
+                            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+                            PdfView(
+                                pdf, state = listState, hits = hits, currentHit = hitIndex, contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 140.dp),
+                                onLongPressPage = if (!pdf.canSearch) null else { page ->
+                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    scope.launch {
+                                        val text = runCatching { pdf.pageText(page) }.getOrDefault("").trim()
+                                        if (text.isEmpty()) vm.toast(str(R.string.pdf_page_no_text))
+                                        else { Sharing.copy(ctx, d?.title ?: "PDF", text); vm.toast(str(R.string.pdf_page_text_copied, page + 1)) }
+                                    }
+                                },
+                            )
                             PageIndicator(listState.firstVisibleItemIndex, pdf.pageCount, fs.checking || refreshing, Modifier.align(Alignment.TopEnd).padding(8.dp))
                         }
                         fs.mime == "application/pdf" -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -253,6 +266,7 @@ fun DocumentDetailScreen(
         Extra.METADATA -> MetadataSheet(vm, d) { extra = null }
         Extra.SHARE_LINKS -> ShareLinksSheet(vm, d) { extra = null }
         Extra.DUPLICATES -> DuplicatesSheet(d, onOpenDocument) { extra = null }
+        Extra.CONTENT -> ContentSheet(vm, d) { extra = null }
         null -> Unit
     }
     if (confirmDelete) AlertDialog(

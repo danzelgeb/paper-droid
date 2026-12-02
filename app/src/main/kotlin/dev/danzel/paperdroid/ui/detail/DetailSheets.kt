@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -169,6 +170,24 @@ fun DuplicatesSheet(doc: Document, onOpen: (Int) -> Unit, onDismiss: () -> Unit)
                 supportingContent = { if (d.deletedAt != null) Text(stringResource(R.string.detail_in_trash)) },
                 modifier = Modifier.clickable(enabled = d.deletedAt == null) { onDismiss(); onOpen(d.id) },
             )
+        }
+    }
+}
+
+/** OCR full text from Paperless, selectable, with copy-all. */
+@Composable
+fun ContentSheet(vm: DocumentDetailViewModel, doc: Document, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val text = doc.content
+    EditSheet(stringResource(R.string.detail_content), onDismiss, null) {
+        if (text.isNullOrBlank()) Text(stringResource(R.string.detail_no_content), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else {
+            Button(onClick = { Sharing.copy(ctx, doc.title, text); vm.toast(str(R.string.detail_content_copied)) }, Modifier.padding(horizontal = 16.dp)) {
+                Icon(Icons.Default.ContentCopy, null); Text(stringResource(R.string.action_copy), Modifier.padding(start = 8.dp))
+            }
+            androidx.compose.foundation.text.selection.SelectionContainer(
+                Modifier.heightIn(max = 480.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
+            ) { Text(text, style = MaterialTheme.typography.bodyMedium) }
         }
     }
 }

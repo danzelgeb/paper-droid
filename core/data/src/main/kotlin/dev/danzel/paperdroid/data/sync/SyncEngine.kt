@@ -287,7 +287,7 @@ class SyncEngine(
             if (contentRoot.usableSpace < MIN_FREE_BYTES) throw IllegalStateException("Low storage – downloads paused")
             val l = linkCost()
             if (l == LinkCost.OFFLINE || l == LinkCost.LOW_DATA) break
-            if (d.id !in kept && l == LinkCost.METERED && !conn.syncOverCellular) break
+            if (d.id !in kept && l == LinkCost.METERED && !conn.syncOverCellular) continue // kept files still download
             s.documentFile(d, FileKind.ARCHIVE, TransferCategory.BACKGROUND)
             report(s.id) { it.copy(done = it.done + 1) }
         }

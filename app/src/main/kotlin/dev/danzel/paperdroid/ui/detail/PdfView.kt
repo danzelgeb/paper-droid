@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -77,7 +78,14 @@ class PdfDocument(file: File) : AutoCloseable {
         }
     }
 
+    /** Search and text copy need PdfRenderer's text APIs (Android 15+). */
     val canSearch get() = Build.VERSION.SDK_INT >= 35
+
+    /** Text layer of one page (Android 15+); empty for scans without text or older Android. */
+    suspend fun pageText(index: Int): String = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < 35) return@withContext ""
+        lock.withLock { renderer.openPage(index).use { p -> p.textContents.joinToString("\n") { it.text } } }
+    }
 
     /** Text search (Android 15+): list of (page, rects in PDF points). */
     suspend fun search(query: String): List<Pair<Int, List<RectF>>> = withContext(Dispatchers.IO) {
@@ -103,16 +111,26 @@ fun PdfView(
     currentHit: Int = -1,
     contentPadding: PaddingValues = PaddingValues(),
     onTap: () -> Unit = {},
+    onLongPressPage: ((page: Int) -> Unit)? = null,
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
+    val longPress by rememberUpdatedState(onLongPressPage)
 
     LaunchedEffect(currentHit) { hits.getOrNull(currentHit)?.let { state.animateScrollToItem(it.page) } }
 
     BoxWithConstraints(
         modifier.fillMaxSize().background(Color(0xFF6B6B6B))
-            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { scale = 1f; offsetX = 0f; offsetY = 0f }, onTap = { onTap() }) }
+            .pointerInput(Unit) { detectTapGestures(
+                    onDoubleTap = { scale = 1f; offsetX = 0f; offsetY = 0f },
+                    onTap = { onTap() },
+                    onLongPress = if (onLongPressPage == null) null else { pos ->
+                        // undo the zoom layer (scaled around the centre), then find the list item under the finger
+                        val y = (pos.y - offsetY - size.height / 2f) / scale + size.height / 2f + state.layoutInfo.viewportStartOffset
+                        state.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }?.let { longPress?.invoke(it.index) }
+                    },
+                ) }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
